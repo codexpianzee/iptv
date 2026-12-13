@@ -1,0 +1,32 @@
+{
+  "id": "sy-iptv-d",
+  "kind": "tool",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "title": "SY IPTV service (iDrive 8)",
+  "description": "SY IPTV's service: fetches the live MPEG-TS stream (Xtream panel, m3u_plus), demuxes it to H.264 for the GPU decoder (ytdec) and MP2/AAC for the audio router (iptaud through ytalsa), with DoH fallback for panels whose DNS the car cannot resolve. Installed with the SY IPTV app.",
+  "author": "smhcnyldz26-prog",
+  "requires": {
+    "mgu-deploy": "0.7.0",
+    "mgu-python": "1.0.2"
+  },
+  "uninstallable": true,
+  "mguHmi": ["ID8"],
+  "files": [
+    { "path": "iptvd.js", "from": "iptvd.js", "mode": "0644" },
+    { "path": "iptvfetch.py", "from": "iptvfetch.py", "mode": "0644" },
+    { "path": "ytdec", "from": "build/ytdec", "mode": "0755" },
+    { "path": "ytalsa.py", "from": "build/ytalsa.py", "mode": "0755" },
+    { "path": "LICENSE", "from": "../../LICENSE", "mode": "0644" },
+    { "path": "NOTICE.md", "from": "../../NOTICE.md", "mode": "0644" }
+  ],
+  "check": [],
+  "units": [
+    { "name": "sy-iptv-d.service", "from": "systemd/sy-iptv-d.service" }
+  ],
+  "enable": [
+    { "unit": "sy-iptv-d.service", "target": "multi-user.target" }
+  ],
+  "crashNames": ["ytdec"],
+  "restart": ["sy-iptv-d.service"]
+}

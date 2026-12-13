@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "application": {
+    "uuid": "7a014852-08cb-4f6f-811b-b1bb820e9ad2",
+    "type": "OnlineApp",
+    "name": "sy_iptv",
+    "vendor": "custom",
+    "version": "0.1.0",
+    "defaultLanguage": "en_GB",
+    "uiDescriptions": [
+      {
+        "applicationFilePath": "./uiDescriptions/ID8/application.xml",
+        "uiDescriptionFilePath": "./uiDescriptions/ID8/uiDescription.json",
+        "hmi": ["ID8"]
+      }
+    ],
+    "stringBundleUuid": "5f124580-f4c9-4c4f-8970-040f0f6efbbd",
+    "resourceBundleUuid": "4eec2d04-7c7b-4a4a-8c3d-7840a53b0b0f",
+    "variantGroups": [
+      {
+        "stringsPath": "./variantGroups/Common/texts",
+        "hmi": ["ID8"],
+        "brands": ["BMW"],
+        "resourcesPath": "./resources"
+      }
+    ],
+    "entryPoints": [
+      {
+        "uuid": "c6fd5466-c702-4d60-a031-42aa83f720e5",
+        "textId": "SID_7",
+        "insertionStateId": 3000,
+        "insertionFocusId": 0,
+        "appearance": "DEFAULT",
+        "insertionMode": 0,
+        "insertionOrder": 0,
+        "insertionPriority": 0,
+        "insertionGroup": 0,
+        "isGroupHeader": false,
+        "availability": "ENABLED",
+        "icon": "sy_iptv_icon.png"
+      }
+    ],
+    "appletId": 20220
+  }
+}

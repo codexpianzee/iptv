@@ -1,0 +1,46 @@
+{
+  "id": "sy_iptv",
+  "title": "SY IPTV",
+  "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon: M3U aboneliginizi girin, kanallarinizi gruplar ve arama ile bulun, favorilerinizi kaydedin, zap yapin. Park halindeyken veya deneysel olarak suruste de oynatir.",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "SIPT",
+  "iconGlyph": "tv",
+  "mguHmi": ["ID8"],
+  "requires": { "sy-iptv-d": "0.1.0" },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "SY IPTV",
+      "hmi": false,
+      "bg": "#000000"
+    }
+  ],
+  "settings": [
+    {
+      "key": "parkedOnly",
+      "label": "Sadece park halinde (suruste goruntu gizle)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "host",
+      "label": "Host adresi",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "key": "user",
+      "label": "Kullanici adi",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "key": "pass",
+      "label": "Sifre",
+      "type": "string",
+      "default": ""
+    }
+  ]
+}

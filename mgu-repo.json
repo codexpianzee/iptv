@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "sy_iptv",
+      "kind": "app",
+      "title": "SY IPTV",
+      "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon: M3U aboneliginizi girin, kanallarinizi gruplar ve arama ile bulun, favorilerinizi kaydedin, zap yapin. Park halindeyken veya deneysel olarak suruste de oynatir.",
+      "path": "apps/sy_iptv",
+      "build": "unit",
+      "mguHmi": ["ID8"]
+    },
+    {
+      "id": "sy-iptv-d",
+      "kind": "tool",
+      "title": "SY IPTV service (iDrive 8)",
+      "description": "SY IPTV's service: fetches the live stream, demuxes to H.264 for GPU decode and MP2/AAC for the car's audio. Installed with the SY IPTV app.",
+      "path": "native/sy-iptv-d",
+      "build": "unit",
+      "mguHmi": ["ID8"]
+    }
+  ]
+}

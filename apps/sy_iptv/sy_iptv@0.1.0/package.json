@@ -1,0 +1,44 @@
+{
+  "name": "sy_iptv",
+  "version": "0.1.0",
+  "description": "Canli televizyon (SOME/IP getter'lari + TASU uzerinden OBD); GPU renderer ekranlari",
+  "private": false,
+  "main": "javascript/runner.js",
+  "mguHmi": [
+    "ID8"
+  ],
+  "mguRequires": {
+    "mgu-deploy": "0.7.5"
+  },
+  "oapAppSettings": {
+    "maxDiskUsage": 10485760,
+    "cpuLimit": 50,
+    "memoryThresholdKB": 102400,
+    "priority": "PRIO_LOW",
+    "visibility": "FOREGROUND",
+    "latencyClass": "FOREGROUND",
+    "loggingId": "OA97",
+    "userLoginRequired": false,
+    "backgroundPriority": 150,
+    "someipManifest": "manifest.json"
+  },
+  "files": [
+    "icon.png",
+    "javascript",
+    "manifest.json",
+    "package.json",
+    "permissions.json",
+    "renderer",
+    "rhmiData",
+    "npm-shrinkwrap.json"
+  ],
+  "dependencies": {
+    "oap-sdk": "24.10.2"
+  },
+  "mguLocalOnly": true,
+  "productName": "SY IPTV",
+  "author": "SY",
+  "store": {
+    "description": "SY IPTV - iDrive 8 ekraninizda canli motor verisi: motor devri, turbo basinci (DME'nin kendi lade basincindan, tavan yok), guc ve tork (tepe degerleriyle), yag, sogutma suyu ve emme sicakliklari, egzoz (EGT) sicakligi; son 5 dakikasiyla yakit ve hava degerleri; maliyetli yolculuk bilgisayari; sanziman verisi (ZF 8HP, salt okunur, deneysel); motor beyninin degerleri gruplar halinde; dizel araclarda DPF sayfasi (kurum yuku, rejenerasyonlar, egzoz sicakliklari, salt okunur, deneysel). Bar uclari, yakit fiyati ve para birimi Ayarlar sayfasindan ayarlanir."
+  }
+}
