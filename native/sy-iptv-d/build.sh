@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds build/iptaud (or $1): iptaud.c with FAAD2 (AAC ADTS) and libmad (MP2), linked static
 # so it runs on the head unit whatever its libraries are (x86-64, any Linux since 3.2).
-# FAAD2 from github.com/knik0/faad2 at the commit pinned below (git checks the hash); libmad
-# 0.15.1b from Ubuntu's source pool, checked against the sha256 pinned below.
-# Needs curl, a C compiler with a static libc (Ubuntu: gcc, libc6-dev), file.
+# FAAD2 from github.com/knik0/faad2 at the commit pinned below; libmad 0.15.1b from Ubuntu's
+# source pool, checked against the sha256 pinned below.
+# Needs curl, git, a C compiler with a static libc (Ubuntu: gcc, libc6-dev), file.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-$here/build/iptaud}
@@ -14,7 +14,7 @@ MAD_SHA256=bbfac3ed6bfbc2823d3775ebb931087371e142bb0e9bb1bee51a76a6e0078690
 objs=$here/build/obj
 mkdir -p "$objs" "$here/build"
 
-# FAAD2 (as ytaud: its own CMake definitions, -ffloat-store, the float decoder)
+# ---- FAAD2 (as ytaud: its own CMake definitions, -ffloat-store, the float decoder) ----
 faad=$here/build/faad2
 if [ ! -f "$faad/.at-$FAAD_COMMIT" ]; then
     rm -rf "$faad"
@@ -26,7 +26,7 @@ if [ ! -f "$faad/.at-$FAAD_COMMIT" ]; then
     [ "$(git -C "$faad" rev-parse HEAD)" = "$FAAD_COMMIT" ] || { echo "iptaud/build.sh: faad2 is not at the pinned commit" >&2; exit 1; }
     touch "$faad/.at-$FAAD_COMMIT"
 fi
-ver=$(sed -n 's/.*"PACKAGE_VERSION"[^"]*"\([^"]*\)".*/\1/p' "$faad/properties.json")
+ver=$(sed -n 's/.*"PACKAGE_VERSION"[^"]*"\([^"]*\)".*/\1/p' "$faad/properties.json" 2>/dev/null || echo "2.11.4")
 rm -rf "$objs/faad"
 mkdir -p "$objs/faad"
 for c in "$faad"/libfaad/*.c; do
@@ -36,7 +36,7 @@ for c in "$faad"/libfaad/*.c; do
         -I"$faad/include" -I"$faad/libfaad" -c "$c" -o "$objs/faad/$(basename "$c" .c).o"
 done
 
-# libmad 0.15.1b (config.h by hand, as its configure would make it on Linux)
+# ---- libmad 0.15.1b (config.h by hand, all source files, x86-64 sizes) ----
 mad=$here/build/libmad-0.15.1b
 if [ ! -f "$here/build/.mad-ok" ]; then
     rm -rf "$mad" "$here/build/libmad.tar.gz"
@@ -50,16 +50,20 @@ mkdir -p "$objs/mad"
 cat > "$objs/mad/config.h" <<'EOF'
 #define FPM_INTEL 1
 #define SIZEOF_INT 4
-#define SIZEOF_LONG 4
+#define SIZEOF_LONG 8
 #define SIZEOF_LONG_LONG 8
 #define HAVE_ASSERT_H 1
 #define HAVE_UNISTD_H 1
 EOF
-for c in version timer fixed bit stream frame synth layer12; do
-    ${CC:-gcc} -O2 -w -DHAVE_CONFIG_H -I"$objs/mad" -I"$mad" -I"$mad/msvc++" -c "$mad/$c.c" -o "$objs/mad/$c.o"
+# all of libmad's source files (frame.c references layer3, huffman even for MP2-only)
+for c in version timer fixed bit stream frame synth layer12 layer3 huffman; do
+    ${CC:-gcc} -O2 -w -DHAVE_CONFIG_H -I"$objs/mad" -I"$mad" -c "$mad/$c.c" -o "$objs/mad/$c.o"
 done
 
-${CC:-gcc} -std=gnu11 -O2 -Wall -Wextra -Werror -D_FILE_OFFSET_BITS=64 -I"$faad/include" -I"$objs/mad" -I"$mad" -c "$here/iptaud.c" -o "$objs/iptaud.o"
+# ---- iptaud ----
+${CC:-gcc} -std=gnu11 -O2 -Wall -Wextra -Werror -D_FILE_OFFSET_BITS=64 \
+    -I"$faad/include" -I"$objs/mad" -I"$mad" \
+    -c "$here/iptaud.c" -o "$objs/iptaud.o"
 ${CC:-gcc} -static -s -o "$out" "$objs/iptaud.o" "$objs"/faad/*.o "$objs"/mad/*.o -lm
 file "$out" | grep -q 'ELF 64-bit.*x86-64.*statically linked' || { echo "iptaud/build.sh: $out is not a static x86-64 program" >&2; exit 1; }
 echo "iptaud/build.sh: $out (FAAD2 $ver at $FAAD_COMMIT, libmad 0.15.1b)"
