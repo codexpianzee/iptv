@@ -8,10 +8,26 @@
 ## Hedef (v1)
 
 - Arabada **M3U URL** ekle → kanal listesi (gruplar) → kanal seç → **canlı izle**
-- Favoriler, hızlı kanal değiştirme (zap: Önceki/Sonraki)
+- **Canlı TV** odaklı: gerçek abonelik analizinde 2.368 canlı kanal (36 grup) vardı,
+  kalan ~192k girdi VOD (dizi/film dosyaları — **v2 kapsamı**)
+- Favoriler, hızlı kanal değiştirme (zap: Önceki/Sonraki), **arama** (binlerce kanal)
 - **Sürüşte video**: parked-only varsayılan + deneysel açık seçeneği (SY AirPlay deseni)
 - EPG (yayın rehberi): v1'de yok — sonra eklenebilir (XMLTV)
-- Kodek sınırı: **H.264** çözülür (MGU Media SDK); H.265/AC3 kanallar "çözülemez" işaretlenir
+- Kodek sınırları (gerçek sağlayıcıdan ölçüldü): **H.264** ✅ (1080p25/50, High);
+  **HEVC 10-bit** (4K kanallar) ❌ → "çözülemez" işaretlenir; ses **AAC + MP2** ✅
+  (ikisi de çözülür), **EAC3** ❌ (HEVC kanallarla birlikte atlanır)
+
+## Gerçek abonelik ölçümleri (analiz, 2026-12)
+
+- Format: Xtream Codes paneli — canlı URL'ler `http://host:8080/kullanici/sifre/kanalID`,
+  **düz TS-over-HTTP** (HLS/m3u8 hiç yok!) → plan basitleşti: segment takibi yok,
+  **tek sürekli TS bayt akışı** okunur
+- TRT 1 RAW: MPEG-TS → H.264 High 1920x1080 25fps + MP2 48kHz stereo (+ DVB altyazı, yok sayılır)
+- S Sport 1: H.264 High 1920x1080 **50fps** + AAC-LC
+- TRT 4K: HEVC Main10 3840x2160 50fps + EAC3 → oynatılmaz, listede işaretlenir
+- Alan adı sağlayıcıda sık taşınır (bir örneği ölçüldü) → **DoH yedek çözümlemesi**
+  serviste: normal DNS çözmezse DoH ile IP bulunur, düz HTTP olduğundan IP + Host
+  başlığıyla bağlanılır (TLS/SNI derdi yok)
 
 ## Mimari
 
@@ -27,10 +43,9 @@ RideTube'ın parçalarını yeniden kullan, İPTV'ye özgü olanı ekle:
 │  ├ M3U ayrıştırıcı + kanal önbelleği (state/channels.json)          │
 │  ├ HLS takipçi: m3u8 yenileme → segmentler indirme (fetch uid'si     │
 │  │  ile, asla root değil — RideTube'ın internet disiplini)          │
-│  ├ ★ YENİ: MPEG-TS ayıklayıcı (ytfetch.py yerine)                   │
-│  │    PAT/PMT → video PES → Annex-B H.264 + MGYI index.bin          │
-│  │    (ytdec "ikisi de büyür, bekler" — canlıya birebir)            │
-│  │    audio AAC → ytaud                                              │
+│  ├ TS ayıklayıcı: sürekli HTTP akışı → PAT/PMT → video PES →          │
+│  │  Annex-B H.264 + MGYI index.bin (ytdec "ikisi de büyür, bekler")    │
+│  │  ses: AAC → ytaud, MP2 → yeni küçük çözücü (libmad tarzı, statik)   │
 │  ├ ytdec → /dev/shm/mgu-video-iptv (GPU H.264, MGVF) + clock pacing │
 │  ├ Ses: sound.js route-learning (DirectRoute: ytaud → ALSA PCM —    │
 │  │  canlı için ideal; DynRoute medya oynatıcı yolu)                  │
