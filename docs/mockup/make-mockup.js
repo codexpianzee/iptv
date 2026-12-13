@@ -137,6 +137,37 @@ function playingBar(cv, name, info) {
     save(cv, '03-favoriler.png');
 }());
 
+/* ---------- 05: Oynatici, tam ekran - tap on the picture enters this ---------- */
+(function () {
+    const cv = cv0();
+    // the whole app area is the picture: Fill mode (cropped to the width), as BeeMTube2's Fill
+    cv.fillRect(0, APP.y, 2880, APP.h, '#123456');
+    cv.text('CANLI YAYIN - DOLU MOD', 1440, 430, 52, '#ffffff', { font: 'bold', align: 'center', spacing: 4 });
+    cv.text('16:9 akis, ultragenis ekrana kirpilir: ust/alt ~%23 kayip', 1440, 480, 24, '#cdd7e0', { align: 'center', literal: true });
+    // the crop guides (what Fill cuts off): thin dashed hints at top and bottom
+    [0, 1].forEach((k) => { cv.fillRect(0, APP.y + (k ? APP.h - 14 : 0), 2880, 14, '#000000c0'); });
+    cv.text('kirpilan bant', 1424, APP.y + 30, 18, '#cdd7e0', { align: 'center', literal: true });
+    cv.text('kirpilan bant', 1424, APP.y + APP.h - 24, 18, '#cdd7e0', { align: 'center', literal: true });
+    // the tap bar (a tap on the picture shows it for a few seconds, as the SY AirPlay player):
+    cv.fillRect(0, APP.y, 2880, 110, '#000000b4');
+    cv.roundRect(30, APP.y + 20, 220, 70, 35, '#ffffff22');
+    cv.text('\u2039 GERI', 140, APP.y + 66, 30, '#ffffff', { font: 'bold', align: 'center', literal: true });
+    cv.circle(330, APP.y + 55, 8, C.crit);
+    cv.text('CANLI', 352, APP.y + 66, 26, '#ffffff', { font: 'bold', spacing: 2 });
+    cv.text('beIN SPORTS 1', 480, APP.y + 66, 30, '#ffffff', { font: 'bold', literal: true });
+    cv.text('1080p · 50 fps · 4.8 Mb/s', 1750, APP.y + 66, 22, '#cdd7e0', { literal: true });
+    // the picture-size cycle chip, as BeeMTube2's one button
+    cv.roundRect(2100, APP.y + 20, 340, 70, 35, C.accent);
+    cv.text('DOLU \u25be', 2270, APP.y + 66, 26, '#03121c', { font: 'bold', align: 'center', literal: true });
+    // zap buttons and the favorite star, right end
+    cv.roundRect(2470, APP.y + 20, 170, 70, 35, '#ffffff22');
+    cv.text('\u2039', 2555, APP.y + 70, 40, '#ffffff', { font: 'bold', align: 'center', literal: true });
+    cv.roundRect(2660, APP.y + 20, 170, 70, 35, '#ffffff22');
+    cv.text('\u203a', 2745, APP.y + 70, 40, '#ffffff', { font: 'bold', align: 'center', literal: true });
+    cv.text('\u2605', 2870, APP.y + 68, 34, C.accent, { align: 'center', literal: true });
+    save(cv, '05-oynatici-tam.png');
+}());
+
 /* ---------- 04: Ayarlar ---------- */
 (function () {
     const cv = cv0();
@@ -146,13 +177,15 @@ function playingBar(cv, name, info) {
         caps(cv, label, 88, y + 40, C.dim, { size: 22 });
         cv.text(value, 88, y + 76, 30, C.text, { font: 'bold', literal: true });
     };
-    caps(cv, 'M3U LISTESI', 88, 300, C.text, { size: 30 });
+    caps(cv, 'ABONELIK (XTREAM)', 88, 300, C.text, { size: 30 });
     hair(cv, 88, 322, 200, C.crit);
-    row(360, 'ABONELIK', 'http://xtest.rxlive.cfd:8080 - 2368 canli kanal · 107 grup');
-    row(478, 'SON GUNCELLEME', 'bugun 14:02 - 50 saniyede indirildi');
-    cv.roundRect(2450, 494, 340, 64, 8, C.accent);
-    cv.text('YENILE', 2620, 636 - 32, 24, '#03121c', { font: 'bold', align: 'center', spacing: 2 });
-    caps(cv, 'OYNATMA', 88, 640, C.text, { size: 30 });
+    row(360, 'HOST ADRESI', 'http://xtest.rxlive.cfd:8080');
+    row(478, 'KULLANICI ADI', '9dc92ec7');
+    row(596, 'SIFRE', '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022');
+    cv.roundRect(2450, 612, 340, 64, 8, C.accent);
+    cv.text('BAGLAN', 2620, 654, 24, '#03121c', { font: 'bold', align: 'center', spacing: 2 });
+    cv.text('veya dogrudan M3U linki: ayarla > gelismis', 88, 726, 19, TW.C.faint, { literal: true });
+    caps(cv, 'OYNATMA', 88, 780, C.text, { size: 30 });
     hair(cv, 88, 662, 200, C.crit);
     row(700, 'SADECE PARK HALINDE (SURUSTE GORUNTU GIZLE)', 'Kapali - deneysel: suruste de oynatir');
     row(818, 'KALITE', 'Otomatik (1080p sonrasi dusur)');
