@@ -1,134 +1,160 @@
 'use strict';
-/* SY IPTV mockup - renders the planned app screens with the car's own M Track kit
- * (sy_cardash's tele-widgets) on a PC, like BeeMTube2's README screenshots.
- *   node docs/mockup/make-mockup.js   ->  01-kanallar.png, 02-oynatici.png, 03-ayarlar.png */
+/* SY IPTV mockup v2 - usability pass: search-first, dense channel lists, driver-side zap,
+ * in-player channel rail (zap without leaving the picture). Rendered with the car's own
+ * M Track kit, like BeeMTube2's README screenshots.
+ *   node docs/mockup/make-mockup.js  -> 01..04 PNGs */
 const path = require('path');
 const fs = require('fs');
 const TREE = 'C:/Users/lordi/sy-cardash/apps/sy_cardash/sy_cardash@1.0.0/renderer';
 const { Canvas } = require(path.join(TREE, 'kit', 'canvas.js'));
 const TW = require(path.join(TREE, 'tele-widgets.js'));
-const DRAW = TW.DRAW, C = TW.C, caps = TW.caps, fit = TW.fit, hair = TW.hair;
-const A = (x) => (o) => x * o; // (unused helper placeholder for math clarity)
+const DRAW = TW.DRAW, C = TW.C, caps = TW.caps, fit = TW.fit, hair = TW.hair, T = TW.T;
 const APP = { x: 0, y: 76, w: 2880, h: 764 };
 const OUT = __dirname;
+const save = (cv, n) => { fs.writeFileSync(path.join(OUT, n), cv.png(1)); console.log('written', n); };
+const cv0 = () => { const cv = new Canvas(2880, 960); cv.fillRect(0, APP.y, 2880, APP.h, C.bg); DRAW.mtrackBg(cv, {}, APP, { veil: 0.5 }); return cv; };
+const shell = (cv, sel, opts) => DRAW.mtrackShell(cv, {}, APP, Object.assign({
+    app: 'SY IPTV', tabs: 'Kanallar, Favoriler, Ayarlar', sel, hu: 'id8', back: false, credit: '',
+}, opts || {}));
 
-function canvas() { return new Canvas(2880, 960); }
-function shell(cv, sel, opts) {
-    cv.fillRect(0, APP.y, 2880, APP.h, C.bg);
-    DRAW.mtrackBg(cv, {}, APP, { veil: 0.5 });
-    DRAW.mtrackShell(cv, {}, APP, Object.assign({
-        app: 'SY IPTV', tabs: 'Kanallar, Favoriler, Ayarlar', sel, hu: 'id8', back: false, credit: '',
-    }, opts || {}));
+/* the shared channel-row renderer: logo box, name, HD chip, live dot, selected outline */
+function chanRow(cv, x, y, w, name, sel, star) {
+    const h = 62;
+    if (sel) cv.strokeRoundRect(x - 2, y - 2, w + 4, h + 4, 6, 2, C.accent);
+    DRAW.mtrackPanel(cv, {}, { x, y, w, h }, { fill: '#0a0a0b' });
+    cv.strokeRoundRect(x + 12, y + 11, 44, 40, 4, 1, TW.C.faint);
+    const ini = name.split(' ').map((s) => s[0]).join('').slice(0, 3);
+    cv.text(ini, x + 34, y + 39, 20, C.accent, { font: 'bold', align: 'center', literal: true });
+    cv.text(fit(cv, name, w - 220, 28, { font: 'bold' }), x + 72, y + 40, 28, sel ? C.text : C.text, { font: 'bold', literal: true });
+    cv.circle(x + w - 66, y + 30, 6, C.crit);
+    cv.text('HD', x + w - 46, y + 40, 18, C.dim, { font: 'bold', align: 'center', literal: true });
+    if (star) cv.text('\u2605', x + w - 118, y + 40, 24, C.accent, { align: 'center', literal: true });
 }
-function save(cv, name) { fs.writeFileSync(path.join(OUT, name), cv.png(1)); console.log('written', name); }
 
-/* ---------- 01: Kanallar - the channel grid ---------- */
+/* the bottom "playing now" strip: one tap back to the picture */
+function playingBar(cv, name, info) {
+    DRAW.mtrackPanel(cv, {}, { x: 48, y: 786, w: 2784, h: 48 }, { line: 1, edge: 0.45 });
+    cv.circle(72, 810, 7, C.crit);
+    cv.text('SIMDI OYNIYOR', 96, 818, 19, C.dim, { spacing: 2 });
+    cv.text(name, 330, 818, 21, C.text, { font: 'bold', literal: true });
+    cv.text(info, 2768, 818, 19, C.dim, { align: 'right', literal: true });
+    cv.text('EKRNA DON  \u203a', 2280, 818, 19, C.accent, { align: 'right', spacing: 1 });
+}
+
+/* ---------- 01: Kanallar - search first, dense list ---------- */
 (function () {
-    const cv = canvas();
-    shell(cv, 0, { title: 'Kanallar', sub: '1424 kanal · Spor', chips: 'TRT 1 canli,info' });
-    // the group rail (left): the M3U group-title values
-    const groups = [['Ulusal', 0], ['Spor', 1], ['Haber', 0], ['Belgesel', 0], ['Cocuk', 0], ['Muzik', 0], ['Yerel', 0]];
-    let gy = 220;
-    groups.forEach(([g, sel]) => {
-        const col = sel ? C.text : TW.C.dim;
-        caps(cv, g, 88, gy, col, { size: 26 });
-        if (sel) cv.fillRect(88, gy + 12, cv.textWidth(g.toUpperCase(), 26, TW.CAPS) || 120, 3, C.crit);
-        gy += 76;
+    const cv = cv0();
+    shell(cv, 0, { title: 'Kanallar', sub: '2368 canli kanal', chips: 'BAGLI,info' });
+    // the search bar: the primary control (the keyboard opens on tap, as BeeMTube2's)
+    DRAW.mtrackPanel(cv, {}, { x: 48, y: 254, w: 2784, h: 66 }, { fill: '#0a0a0b' });
+    cv.strokeRoundRect(48, 254, 2784, 66, 6, 1, TW.C.faint);
+    cv.text('\u2315', 90, 298, 34, C.accent, { font: 'bold', align: 'center', literal: true });
+    cv.text(fit(cv, 'bein', 2400, 32), 140, 298, 32, C.text, { font: 'bold', literal: true });
+    cv.text('2 sonuc', 2680, 298, 22, C.dim, { align: 'right', literal: true });
+    cv.roundRect(2760, 266, 56, 42, 6, C.accent);
+    cv.text('ABC', 2788, 296, 20, '#03121c', { font: 'bold', align: 'center', literal: true });
+    // the group rail: the useful groups pinned, with counts
+    const groups = [['\u2605 Favoriler', 12, 0], ['Ulusal', 50, 1], ['beIN Sports', 43, 0], ['Spor', 38, 0],
+        ['Sinema Salon', 233, 0], ['Cocuk', 250, 0], ['Haber', 46, 0], ['7/24 Diziler', 155, 0], ['Radyo', 142, 0], ['Tumu', 2368, 0]];
+    let gy = 350;
+    groups.forEach(([g, c, sel]) => {
+        caps(cv, g, 72, gy, sel ? C.text : C.dim, { size: 23 });
+        cv.text(String(c), 420, gy, 21, sel ? C.accent : TW.C.faint, { align: 'right', font: 'num', literal: true });
+        if (sel) cv.fillRect(72, gy + 10, Math.max(90, cv.textWidth(g.toUpperCase(), 23, TW.CAPS)), 3, C.crit);
+        gy += 44;
     });
-    hair(cv, 380, 210, 2, C.edge);
-    cv.fillRect(380, 210, 2, 540, C.edge);
-    // the tiles: 5 per row x 2, the selected one outlined in M blue with a PLAY pill
-    const chans = [
-        ['beIN SPOR 1', 1], ['TRT SPOR', 0], ['S SPOR', 0], ['TIVIBU SPOR 1', 0], ['EUROLIG', 0],
-        ['SMART SPOR', 0], ['GS TV', 0], ['FB TV', 0], ['NBA TV', 0], ['AUTO MOTOR', 0],
+    hair(cv, 470, 340, 2, C.edge); cv.fillRect(470, 340, 2, 440, C.edge);
+    // the dense list: two columns, favorites (of the search "bein") - found channels
+    const found = [
+        ['TR: beIN SPORTS 1 [PREMIUM]', 1], ['TR: beIN SPORTS 2 [PREMIUM]', 0],
+        ['TR: beIN SPORTS 3', 0], ['TR: beIN SPORTS 4', 0],
+        ['TR: beIN SPORTS MAX 1', 0], ['TR: beIN SPORTS HABER', 0],
+        ['beIN SPORTS 1 (YERLI)', 0], ['beIN GURME', 0],
     ];
     let i = 0;
-    for (let row = 0; row < 2; row++) for (let colu = 0; colu < 5; colu++, i++) {
-        const [name, sel] = chans[i];
-        const x = 430 + colu * 480, y = 240 + row * 260, w = 440, h = 220;
-        if (sel) cv.strokeRoundRect(x - 2, y - 2, w + 4, h + 4, 6, 3, C.accent);
-        DRAW.mtrackPanel(cv, {}, { x, y, w, h }, { fill: '#0a0a0b' });
-        // the logo placeholder: the channel's initials in an M blue box, like a missing logo
-        cv.strokeRoundRect(x + 20, y + 18, 120, 96, 4, 1, TW.C.faint);
-        const ini = name.split(' ').map((s) => s[0]).join('').slice(0, 3);
-        cv.text(ini, x + 80, y + 80, 44, C.accent, { font: 'bold', align: 'center', literal: true });
-        // HD badge + name + group
-        cv.roundRect(x + w - 78, y + 24, 58, 34, 4, TW.C.faint);
-        cv.text('HD', x + w - 49, y + 48, 20, C.accent, { font: 'bold', align: 'center', literal: true });
-        cv.text(fit(cv, name, w - 40, 30, { font: 'bold' }), x + 20, y + 160, 30, sel ? C.text : C.text, { font: 'bold', literal: true });
-        cv.text(fit(cv, 'Spor', 200, 22), x + 20, y + 192, 22, TW.C.dim, { literal: true });
-        if (sel) {
-            cv.roundRect(x + 20, y - 16, 150, 44, 22, C.accent);
-            cv.text('OYNAT', x + 95, y + 14, 22, '#03121c', { font: 'bold', align: 'center', literal: true });
-        }
+    for (let col = 0; col < 2; col++) for (let row = 0; row < 4; row++, i++) {
+        chanRow(cv, 520 + col * 1156, 350 + row * 74, 1104, found[i][0], found[i][1], row < 2 && col === 0);
     }
-    // the bottom strip: what plays now (the zap target from anywhere)
-    DRAW.mtrackPanel(cv, {}, { x: 48, y: 790, w: 2784, h: 40 }, { line: 1, edge: 0.45 });
-    cv.circle(70, 810, 7, C.crit);
-    cv.text('SIMDI OYNIYOR', 100, 818, 20, C.dim, { spacing: 2 });
-    cv.text('TRT 1', 330, 818, 22, C.text, { font: 'bold', literal: true });
-    cv.text('Haber · 1080p · 3.1 Mbit/s', 2780, 818, 20, C.dim, { align: 'right', literal: true });
+    playingBar(cv, 'TRT 1 HD', 'Ulusal · 1080p · 3.1 Mb/s');
     save(cv, '01-kanallar.png');
 }());
 
-/* ---------- 02: Oynatici - the live player ---------- */
+/* ---------- 02: Oynatici - picture left, the channel rail inside the player ---------- */
 (function () {
-    const cv = canvas();
-    shell(cv, 0, { title: 'beIN SPOR 1', sub: 'Canli · 1080p', chips: 'CANLI,crit' });
-    // the video area (16:9, like the app area's width minus the zap rail)
-    const vx = 48, vy = 210, vw = 1960, vh = vw * 9 / 16;
+    const cv = cv0();
+    shell(cv, 0, { title: 'beIN SPORTS 1', sub: 'Canli', chips: 'CANLI,crit' });
+    // the picture: 16:9 fitted on the left (the driver's half)
+    const vw = 946, vh = 532, vx = 48, vy = 254;
     DRAW.mtrackPanel(cv, {}, { x: vx, y: vy, w: vw, h: vh }, { fill: '#0e1a26' });
     cv.strokeRoundRect(vx, vy, vw, vh, 0, 1, TW.C.faint);
-    // where the stream's picture will be (the PC demo placeholder, as the kit's tests draw it)
     cv.fillRect(vx + 8, vy + 8, vw - 16, vh - 16, '#123456');
-    cv.text('CANLI YAYIN', vx + vw / 2, vy + vh / 2 - 8, 52, '#ffffff', { font: 'bold', align: 'center', spacing: 4 });
-    cv.text('1960 x 1103', vx + vw / 2, vy + vh / 2 + 44, 26, '#cdd7e0', { align: 'center' });
-    // the zap rail: the next channels (up/down)
-    DRAW.mtrackPanel(cv, {}, { x: 2070, y: vy, w: 762, h: vh }, { fill: '#0a0a0b' });
-    caps(cv, 'Zap listesi', 2110, vy + 40, C.dim, { size: 22 });
-    const next = ['TRT SPOR', 'S SPOR', 'TIVIBU SPOR 1', 'EUROLIG', 'SMART SPOR'];
-    next.forEach((n, k) => {
-        const y = vy + 100 + k * 170;
-        cv.strokeRoundRect(2110, y, 682, 140, 6, 1, TW.C.faint);
-        const ini = n.split(' ').map((s) => s[0]).join('').slice(0, 3);
-        cv.text(ini, 2170, y + 86, 40, TW.C.faint, { font: 'bold', align: 'center', literal: true });
-        cv.text(n, 2260, y + 86, 30, C.text, { font: 'bold', literal: true });
-        if (k === 0) cv.text('SONRAKI', 2740, y + 86, 20, C.dim, { align: 'right', spacing: 2 });
-    });
-    // under the video: the stream's vitals as M Track small bars (mtrackStat)
-    const stat = (name, val, unit, max, x) => DRAW.mtrackStat(cv, {}, { x, y: 950 - 172 + 130, w: 620, h: 130 },
-        { label: name, value: val, unit, dec: 1, min: 0, max, color: '', size: 64 });
-    hair(cv, 48, 948, 2784, C.edge);
-    stat('Bit hizi', 3.1, 'Mbit/s', 5, 48);
-    stat('Gecikme', 4.2, 's', 12, 740);
-    stat('Tampon', 12.0, 's', 30, 1432);
-    // zap buttons right, in reach
-    cv.roundRect(2130, 900, 300, 44, 22, TW.C.track);
-    cv.text('‹ ONCEKI', 2280, 930, 22, C.text, { font: 'bold', align: 'center', literal: true });
-    cv.roundRect(2460, 900, 300, 44, 22, C.accent);
-    cv.text('SONRAKI ›', 2610, 930, 22, '#03121c', { font: 'bold', align: 'center', literal: true });
+    cv.text('CANLI YAYIN', vx + vw / 2, vy + vh / 2 - 8, 40, '#ffffff', { font: 'bold', align: 'center', spacing: 4 });
+    cv.text('946 x 532', vx + vw / 2, vy + vh / 2 + 38, 22, '#cdd7e0', { align: 'center' });
+    // under the picture: big zap buttons on the DRIVER'S side + one info line
+    hair(cv, 48, 800, 946, C.edge);
+    cv.roundRect(48, 812, 440, 62, 10, C.accent);
+    cv.text('\u2039  ONCEKI', 268, 852, 26, '#03121c', { font: 'bold', align: 'center', literal: true });
+    cv.roundRect(506, 812, 440, 62, 10, TW.C.track);
+    cv.text('SONRAKI  \u203a', 726, 852, 26, C.text, { font: 'bold', align: 'center', literal: true });
+    cv.text('\u2605', 1018, 852, 30, C.accent, { align: 'center', literal: true });
+    cv.text('1080p · 50 fps · 4.8 Mb/s · AAC', 48, 245 - 8, 20, C.dim, { literal: true });
+    // the in-player channel rail: zap from the list itself, no page change
+    const rx = 1050;
+    cv.text('KANALLAR', rx + 12, 246, 20, C.dim, { spacing: 2 });
+    cv.text('Ulusal · Spor', 2832 - 12, 246, 20, C.accent, { align: 'right', literal: true });
+    hair(cv, rx + 12, 258, 1770, C.edge);
+    const rail = [
+        ['TRT 1 HD', 0], ['ATV HD', 0], ['Show TV HD', 0], ['Star TV HD', 0],
+        ['Fox TV HD', 0], ['TV8 HD', 0], ['beIN SPORTS 1', 1], ['beIN SPORTS 2', 0],
+        ['S Sport 1', 0], ['Tivibu Spor 1', 0], ['TRT SPOR', 0], ['Smart Spor', 0],
+    ];
+    let k = 0;
+    for (let col = 0; col < 2; col++) for (let row = 0; row < 6; row++, k++) {
+        chanRow(cv, rx + 12 + col * 906, 274 + row * 74, 854, rail[k][0], rail[k][1], false);
+    }
+    cv.text('grubu degistir: dokun', rx + 12, 766, 19, TW.C.faint, { literal: true });
     save(cv, '02-oynatici.png');
 }());
 
-/* ---------- 03: Ayarlar - the playlist ---------- */
+/* ---------- 03: Favoriler ---------- */
 (function () {
-    const cv = canvas();
-    shell(cv, 2, { title: 'Ayarlar', sub: 'M3U listesi', chips: '' });
-    const row = (y, label, value, active) => {
+    const cv = cv0();
+    shell(cv, 1, { title: 'Favoriler', sub: '12 kanal', chips: '' });
+    const favs = [
+        ['beIN SPORTS 1', 'Spor'], ['TRT 1 HD', 'Ulusal'], ['S Sport 1', 'Spor'], ['TRT SPOR', 'Spor'],
+        ['Sinema Salon 1', 'Sinema'], ['TRT BELGESEL', 'Belgesel'], ['Cartoon Network', 'Cocuk'],
+        ['CNN Turk', 'Haber'], ['F1 TV', 'Formula 1'], ['Power Turk', 'Muzik'], ['Nat Geo HD', 'Belgesel'],
+        ['Discovery HD', 'Belgesel'],
+    ];
+    let i = 0;
+    for (let col = 0; col < 2; col++) for (let row = 0; row < 6 && i < favs.length; row++, i++) {
+        const x = 48 + col * 1404, y = 300 + row * 74;
+        chanRow(cv, x, y, 1380, favs[i][0], i === 0, true);
+        cv.text(favs[i][1], x + 1380 - 210, y + 40, 20, TW.C.faint, { align: 'right', literal: true });
+    }
+    cv.text('uzun basili tut: zap sirasini degistir', 48, 780, 19, TW.C.faint, { literal: true });
+    playingBar(cv, 'TRT 1 HD', 'Ulusal · 1080p · 3.1 Mb/s');
+    save(cv, '03-favoriler.png');
+}());
+
+/* ---------- 04: Ayarlar ---------- */
+(function () {
+    const cv = cv0();
+    shell(cv, 2, { title: 'Ayarlar', sub: 'M3U listesi', chips: 'BAGLI,info' });
+    const row = (y, label, value) => {
         DRAW.mtrackPanel(cv, {}, { x: 48, y, w: 2784, h: 96 }, { fill: '#0a0a0b' });
         caps(cv, label, 88, y + 40, C.dim, { size: 22 });
-        cv.text(value, 88, y + 76, 30, active ? C.text : TW.C.dim, { font: 'bold', literal: true });
+        cv.text(value, 88, y + 76, 30, C.text, { font: 'bold', literal: true });
     };
-    caps(cv, 'M3U LISTESI', 88, 240, C.text, { size: 30 });
-    hair(cv, 88, 262, 200, C.crit);
-    row(300, 'ABONELIK LISTESI', 'http://iptv.example.com/get.php?user=...&pass=...&type=m3u_plus', true);
-    row(420, 'KANAL SAYISI', '1424 kanal · 63 grup · son guncelleme 12:40', true);
-    row(540, 'BASLIK YENILEME', 'Her acilista (otomatik)', false);
-    cv.roundRect(2450, 556, 340, 60, 8, C.accent);
-    cv.text('YENILE', 2620, 596, 24, '#03121c', { font: 'bold', align: 'center', spacing: 2 });
-    caps(cv, 'OYNATMA', 88, 720, C.text, { size: 30 });
-    hair(cv, 88, 742, 200, C.crit);
-    row(780, 'SADECE PARK HALINDE (SURUSTE GORUNTU GIZLE)', 'Kapali - deneysel: suruste de oynatir', false);
-    cv.circle(2760, 820, 9, C.crit);   // the "off" state's warning dot, like the parked check's
-    save(cv, '03-ayarlar.png');
+    caps(cv, 'M3U LISTESI', 88, 300, C.text, { size: 30 });
+    hair(cv, 88, 322, 200, C.crit);
+    row(360, 'ABONELIK', 'http://xtest.rxlive.cfd:8080 - 2368 canli kanal · 107 grup');
+    row(478, 'SON GUNCELLEME', 'bugun 14:02 - 50 saniyede indirildi');
+    cv.roundRect(2450, 494, 340, 64, 8, C.accent);
+    cv.text('YENILE', 2620, 636 - 32, 24, '#03121c', { font: 'bold', align: 'center', spacing: 2 });
+    caps(cv, 'OYNATMA', 88, 640, C.text, { size: 30 });
+    hair(cv, 88, 662, 200, C.crit);
+    row(700, 'SADECE PARK HALINDE (SURUSTE GORUNTU GIZLE)', 'Kapali - deneysel: suruste de oynatir');
+    row(818, 'KALITE', 'Otomatik (1080p sonrasi dusur)');
+    save(cv, '04-ayarlar.png');
 }());
