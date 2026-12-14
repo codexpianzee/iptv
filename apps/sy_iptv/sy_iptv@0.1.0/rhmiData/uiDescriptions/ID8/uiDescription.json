@@ -13,11 +13,11 @@
     },
     "3000": {
       "type": "state",
-      "name": "engine",
+      "name": "kanallar",
       "components": {
         "3220": {
           "type": "title",
-          "name": "engineTitle",
+          "name": "kanallarTitle",
           "rows": [
             {
               "Text": {
@@ -31,11 +31,11 @@
     },
     "4000": {
       "type": "state",
-      "name": "fuel",
+      "name": "oynatici",
       "components": {
         "4220": {
           "type": "title",
-          "name": "fuelTitle",
+          "name": "oynaticiTitle",
           "rows": [
             {
               "Text": {
@@ -49,11 +49,11 @@
     },
     "5000": {
       "type": "state",
-      "name": "trips",
+      "name": "favoriler",
       "components": {
         "5220": {
           "type": "title",
-          "name": "tripsTitle",
+          "name": "favorilerTitle",
           "rows": [
             {
               "Text": {
@@ -67,69 +67,15 @@
     },
     "6000": {
       "type": "state",
-      "name": "transmission",
+      "name": "ayarlar",
       "components": {
         "6220": {
           "type": "title",
-          "name": "transmissionTitle",
+          "name": "ayarlarTitle",
           "rows": [
             {
               "Text": {
                 "value": "SID_3",
-                "type": "StringId"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "7000": {
-      "type": "state",
-      "name": "dpf",
-      "components": {
-        "7220": {
-          "type": "title",
-          "name": "dpfTitle",
-          "rows": [
-            {
-              "Text": {
-                "value": "SID_4",
-                "type": "StringId"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "8000": {
-      "type": "state",
-      "name": "details",
-      "components": {
-        "8220": {
-          "type": "title",
-          "name": "detailsTitle",
-          "rows": [
-            {
-              "Text": {
-                "value": "SID_5",
-                "type": "StringId"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "9000": {
-      "type": "state",
-      "name": "settings",
-      "components": {
-        "9220": {
-          "type": "title",
-          "name": "settingsTitle",
-          "rows": [
-            {
-              "Text": {
-                "value": "SID_6",
                 "type": "StringId"
               }
             }

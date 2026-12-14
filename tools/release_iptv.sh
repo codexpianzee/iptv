@@ -23,11 +23,12 @@ tar -czf "$TGZ" -C "$APP" \
     mgu-app.json \
     app.json \
     icon.png \
-    src/main.js \
+    src \
     "sy_iptv@0.1.0/icon.png" \
     "sy_iptv@0.1.0/package.json" \
     "sy_iptv@0.1.0/manifest.json" \
     "sy_iptv@0.1.0/permissions.json" \
+    "sy_iptv@0.1.0/data" \
     "sy_iptv@0.1.0/rhmiData" \
     "sy_iptv@0.1.0/renderer"
 echo "  -> $TGZ ($(wc -c < "$TGZ") bytes)"

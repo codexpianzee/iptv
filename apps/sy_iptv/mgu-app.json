@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "tree": "sy_iptv@0.1.0",
   "modules": [
-    "src/main.js"
+    "src/main.js",
+    "src/online-host.js"
   ],
   "sdk": [
     "oap-sdk/src/core/OnlineApp.js",

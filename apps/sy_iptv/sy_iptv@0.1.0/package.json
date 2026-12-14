@@ -1,7 +1,7 @@
 {
   "name": "sy_iptv",
   "version": "0.1.0",
-  "description": "Canli televizyon (SOME/IP getter'lari + TASU uzerinden OBD); GPU renderer ekranlari",
+  "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon (Xtream/M3U abonelik); GPU renderer ekranlari",
   "private": false,
   "main": "javascript/runner.js",
   "mguHmi": [
@@ -39,6 +39,6 @@
   "productName": "SY IPTV",
   "author": "SY",
   "store": {
-    "description": "SY IPTV - iDrive 8 ekraninizda canli motor verisi: motor devri, turbo basinci (DME'nin kendi lade basincindan, tavan yok), guc ve tork (tepe degerleriyle), yag, sogutma suyu ve emme sicakliklari, egzoz (EGT) sicakligi; son 5 dakikasiyla yakit ve hava degerleri; maliyetli yolculuk bilgisayari; sanziman verisi (ZF 8HP, salt okunur, deneysel); motor beyninin degerleri gruplar halinde; dizel araclarda DPF sayfasi (kurum yuku, rejenerasyonlar, egzoz sicakliklari, salt okunur, deneysel). Bar uclari, yakit fiyati ve para birimi Ayarlar sayfasindan ayarlanir."
+    "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon: Xtream panel aboneliginizla kanallarinizi gruplar halinde gezin, zap yapin, favorilerinizi kaydedin. Park halinde veya deneysel olarak suruste de oynatir."
   }
 }

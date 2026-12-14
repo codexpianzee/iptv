@@ -1,10 +1,7 @@
 {
-  "SID_0": "SY IPTV",
-  "SID_1": "Yakit ve hava",
-  "SID_2": "Yolculuklar",
-  "SID_3": "Sanziman",
-  "SID_4": "DPF",
-  "SID_5": "Detaylar",
-  "SID_6": "Ayarlar",
+  "SID_0": "Kanallar",
+  "SID_1": "Oynatici",
+  "SID_2": "Favoriler",
+  "SID_3": "Ayarlar",
   "SID_7": "SY IPTV"
 }
