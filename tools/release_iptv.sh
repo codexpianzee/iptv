@@ -14,6 +14,11 @@ OUT=$here/dist/release
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+sha() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$1" | cut -d' ' -f1; }
+
+# the icon, published beside catalog.json (the Store shows it while the app is not installed)
+cp "$APP/icon.png" "$OUT/sy_iptv.png"
+
 echo "== sy_iptv8@$APP_VER (the app's source package) =="
 # the app is a source package: the tree (prebuilt renderer + rhmiData) + the app's src
 # the head unit builds it against the oap-sdk from a donor app already on the unit
@@ -34,7 +39,8 @@ tar -czf "$TGZ" -C "$APP" \
 echo "  -> $TGZ ($(wc -c < "$TGZ") bytes)"
 
 echo "== sy-iptv-d@$SVC_VER (the service's tool kit) =="
-# the service is a pre-built tool: the deploy tool copies the files and enables the systemd unit
+# the service is a pre-built tool: the deploy tool packs it from component.json
+# (iptaud is built by the workflow before this script runs)
 node "$MGU_STORE/deploy/hu" artifact "$SVC" --out "$SVC/dist"
 cp "$SVC/dist/sy-iptv-d@$SVC_VER.tgz" "$OUT/"
 echo "  -> $OUT/sy-iptv-d@$SVC_VER.tgz ($(wc -c < "$OUT/sy-iptv-d@$SVC_VER.tgz") bytes)"
@@ -58,14 +64,14 @@ cat > "$OUT/catalog.json" <<EOF
       },
       "requires": {
         "sy-iptv-d": "$SVC_VER",
-        "mgu-render": "0.6.11",
-        "mgu-deploy": "0.7.16"
+        "mgu-render": "0.6.0",
+        "mgu-deploy": "0.7.0"
       },
       "uninstallable": true,
       "mguHmi": ["ID8"],
       "build": "unit",
       "icon": "sy_iptv.png",
-      "iconSha256": "$(sha "$OUT/sy_iptv.png" 2>/dev/null || echo '0')"
+      "iconSha256": "$(sha "$OUT/sy_iptv.png")"
     },
     {
       "id": "sy-iptv-d",
@@ -79,18 +85,13 @@ cat > "$OUT/catalog.json" <<EOF
         "sha256": "$(sha "$OUT/sy-iptv-d@$SVC_VER.tgz")",
         "url": "https://github.com/smhcnyldz26-prog/iptv/releases/download/catalog/sy-iptv-d@$SVC_VER.tgz"
       },
-      "requires": { "mgu-deploy": "0.7.0" },
+      "requires": { "mgu-deploy": "0.7.0", "mgu-python": "1.0.0" },
       "uninstallable": true,
       "mguHmi": ["ID8"]
     }
   ]
 }
 EOF
-
-# the icon
-cp "$APP/icon.png" "$OUT/sy_iptv.png"
-
-sha() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$1" | cut -d' ' -f1; }
 
 echo ""
 echo "== dist/release/ =="
