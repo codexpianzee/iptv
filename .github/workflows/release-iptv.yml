@@ -1,0 +1,50 @@
+# Builds the MGU Store catalog and publishes it as the GitHub release tagged "catalog".
+name: Release (MGU Store catalog)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'native/sy-iptv-d/**'
+      - 'tools/**'
+      - '.github/workflows/release-iptv.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalog-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The MGU Store (its deploy tool packs the service kit)
+        run: git clone --depth 1 https://github.com/robertnisipeanu/mgu-store "$RUNNER_TEMP/mgu-store"
+
+      - name: Build the release (dist/release/)
+        run: MGU_STORE="$RUNNER_TEMP/mgu-store" sh tools/release_iptv.sh
+
+      - name: Publish it as the release "catalog"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="SY IPTV (MGU Store catalog)"
+          notes="The MGU Store reads catalog.json here. In the Store: Settings, Add source, smhcnyldz26-prog/iptv, Releases. Then install SY IPTV and its service, and restart the head unit."
+          if gh release view catalog >/dev/null 2>&1; then
+            gh release edit catalog --title "$title" --notes "$notes" --latest
+          else
+            gh release create catalog --target "$GITHUB_SHA" --title "$title" --notes "$notes" --latest
+          fi
+          gh release upload catalog dist/release/* --clobber
+          echo "published:"
+          ls -l dist/release
