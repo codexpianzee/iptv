@@ -34,7 +34,7 @@ jobs:
       - name: Build iptaud (FAAD2 + libmad, static) - the service kit packs it from build/
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc libc6-dev file
+          sudo apt-get install -y -qq gcc libc6-dev file curl git
           sh native/sy-iptv-d/build.sh native/sy-iptv-d/build/iptaud
           file native/sy-iptv-d/build/iptaud
           ls -la native/sy-iptv-d/build/
