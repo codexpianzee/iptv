@@ -1,6 +1,6 @@
 {
   "name": "sy_iptv",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon (Xtream/M3U abonelik); GPU renderer ekranlari",
   "private": false,
   "main": "javascript/runner.js",
@@ -17,7 +17,7 @@
     "priority": "PRIO_LOW",
     "visibility": "FOREGROUND",
     "latencyClass": "FOREGROUND",
-    "loggingId": "OA97",
+    "loggingId": "OA23",
     "userLoginRequired": false,
     "backgroundPriority": 150,
     "someipManifest": "manifest.json"

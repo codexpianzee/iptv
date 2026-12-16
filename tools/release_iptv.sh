@@ -33,6 +33,7 @@ tar -czf "$TGZ" -C "$APP" \
     "sy_iptv@0.1.0/package.json" \
     "sy_iptv@0.1.0/manifest.json" \
     "sy_iptv@0.1.0/permissions.json" \
+    "sy_iptv@0.1.0/npm-shrinkwrap.json" \
     "sy_iptv@0.1.0/data" \
     "sy_iptv@0.1.0/rhmiData" \
     "sy_iptv@0.1.0/renderer"
