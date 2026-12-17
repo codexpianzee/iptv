@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "sy_iptv",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "tree": "sy_iptv@0.1.0",
   "modules": [
     "src/main.js",

@@ -1,6 +1,6 @@
 {
   "name": "sy_iptv",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon (Xtream/M3U abonelik); GPU renderer ekranlari",
   "private": false,
   "main": "javascript/runner.js",
@@ -30,6 +30,7 @@
     "permissions.json",
     "renderer",
     "rhmiData",
+    "data",
     "npm-shrinkwrap.json"
   ],
   "dependencies": {

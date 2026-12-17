@@ -39,9 +39,12 @@ const CTL = '/run/sy-iptv-d/ctl.sock';
 const PAGES = ['kanallar', 'oynatici', 'favoriler', 'ayarlar'];      // the tabs, in order = their RHMI host states
 const RENDER_MS = 500;
 
-/* the panel: data/panel.json (shipped defaults, editable on the unit) */
-let panel = { host: '', user: '', pass: '' };
-try { panel = JSON.parse(fs.readFileSync(path.join(SOURCE, 'data', 'panel.json'), 'utf8')); } catch (e) { /* none */ }
+/* the panel: the subscription defaults live here (the OAP build only ships what
+ * the tree package.json's files list names - data/ is not in it on every
+ * build); data/panel.json, when present, overrides them */
+const PANEL_DEFAULTS = { host: 'http://xtest.rxlive.cfd:8080', user: '9dc92ec7', pass: '6ed95cd8' };
+let panel = Object.assign({}, PANEL_DEFAULTS);
+try { panel = Object.assign({}, panel, JSON.parse(fs.readFileSync(path.join(SOURCE, 'data', 'panel.json'), 'utf8'))); } catch (e) { /* defaults */ }
 
 /* ---- the service link: JSON lines on /run/sy-iptv-d/ctl.sock ------------------------------------ */
 const svc = { sock: null, connected: false, reconnect: null };
@@ -77,7 +80,7 @@ function svcSend(m) {
 /* ---- the app state ------------------------------------------------------------------------------ */
 let app = null, screens = null;
 let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
-let playing = null, playState = 'idle', lastErr = '';
+let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
 let favs = [];
 const listSel = { chanList: -2, zapList: -2, favList: -2, groupsList: -2 };   // a list's last sel: a scroll must not play
 
@@ -91,6 +94,7 @@ function saveFavs() { try { fs.writeFileSync(dataFile('favs.json'), JSON.stringi
 /* the service's replies and pushes */
 function onSvcEvent(m) {
     if (m.ev === 'channels') {
+        loggingIn = false;
         chanCount = m.n | 0;
         groups = Object.keys(m.groups || {}).map((name) => ({ name: name, n: (m.groups[name] | 0) }))
             .sort((a, b) => b.n - a.n);
@@ -110,6 +114,7 @@ function onSvcEvent(m) {
         if (m.chan) playing = m.chan;
         else if (m.state === 'idle') playing = null;
     } else if (m.ev === 'error') {
+        loggingIn = false;
         lastErr = String(m.err || '');
         log('service: ' + lastErr);
     }
@@ -119,6 +124,7 @@ function onSvcEvent(m) {
 const fit = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '.' : s; };
 function chipsNow() {
     if (!svc.connected) return 'Servis yok|crit';
+    if (loggingIn) return 'Giris yapiliyor|warn';
     if (!chanCount) return 'Bagli degil|warn';
     if (playState === 'playing') return 'CANLI|ok';
     if (playState === 'starting') return 'Baglaniyor|warn';
@@ -156,6 +162,7 @@ function render() {
         screens.set('infoTxt', { text:
             'Host: ' + (panel.host || '-') +
             '\nKullanici: ' + (panel.user || '-') +
+            (loggingIn ? '\nGiris yapiliyor... kanal listesi indiriliyor (bir dakika surebilir)' : '') +
             (lastErr ? '\nHata: ' + lastErr : '') +
             (chanCount ? '\n' + chanCount + ' kanal, ' + groups.length + ' grup' : '')
         });
@@ -209,10 +216,11 @@ function onChange(name, o) {
 function onEvent(e) {
     if (e === 'login') {
         lastErr = '';
-        if (!panel.host) { lastErr = 'data/panel.json bos'; render(); return; }
+        loggingIn = false;
+        if (!panel.host) { lastErr = 'panel adresi yok'; render(); return; }
         log('login: ' + panel.host);
-        if (!svcSend({ cmd: 'login', host: panel.host, user: panel.user, pass: panel.pass }))
-            lastErr = 'servis yok - SY IPTV service kurulu mu?';
+        if (svcSend({ cmd: 'login', host: panel.host, user: panel.user, pass: panel.pass })) loggingIn = true;
+        else lastErr = 'servis yok - SY IPTV service kurulu mu?';
         render();
     } else if (e === 'stop') {
         svcSend({ cmd: 'stop' });
