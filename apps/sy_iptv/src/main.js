@@ -148,24 +148,32 @@ function render() {
         });
         screens.set('groupsList', { items: groups.map((g) => ({ badge: String(g.n), title: g.name })) });
         screens.set('chanList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })) });
+        // the preview card: the playing channel, else the highlighted (or first) channel of the group
+        const fi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
+        const idx = fi >= 0 ? fi : (listSel.chanList >= 0 && chanRows[listSel.chanList] ? listSel.chanList : 0);
+        const fc = chanRows[idx] || null;
+        screens.set('prevName', { text: fc ? fit(fc.name, 22) : '--' });
+        screens.set('prevMeta', { text: fc ? fit(fc.group || '', 26) + ' - Kanal ' + (idx + 1) : 'kanal secilmedi' });
+        screens.set('prevBadge', { hidden: !(fc && playing && String(fc.id) === String(playing.id)) });
     } else if (pg === 'oynatici') {
         screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
-        screens.set('nowHero', { text: playing ? fit(playing.name, 22) : '--' });
+        screens.set('nowHero', { text: playing ? fit(playing.name, 18) : '--' });
         screens.set('stateTxt', { text: stateText() });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
     } else if (pg === 'favoriler') {
         screens.set('subTxt', { text: favs.length + ' favori' });
+        screens.set('favCard', { link: favs.length + ' kanal' });
         screens.set('favList', { items: favs.map((f) => ({ badge: '', title: f.name })) });
     } else if (pg === 'ayarlar') {
         screens.set('subTxt', { text: chanCount ? chanCount + ' kanal bagli' : 'bagli degil' });
-        screens.set('infoTxt', { text:
-            'Host: ' + (panel.host || '-') +
-            '\nKullanici: ' + (panel.user || '-') +
-            (loggingIn ? '\nGiris yapiliyor... kanal listesi indiriliyor (bir dakika surebilir)' : '') +
-            (lastErr ? '\nHata: ' + lastErr : '') +
-            (chanCount ? '\n' + chanCount + ' kanal, ' + groups.length + ' grup' : '')
-        });
+        screens.set('sunucuRow', { text: panel.host || '-' });
+        screens.set('kullaniciRow', { text: panel.user || '-' });
+        screens.set('durumRow', { text: chanCount ? chanCount + ' kanal, ' + groups.length + ' grup' : 'bagli degil' });
+        screens.set('infoTxt', { text: loggingIn ? 'Giris yapiliyor... kanal listesi indiriliyor (bir dakika surebilir)'
+            : lastErr ? 'Hata: ' + lastErr
+            : chanCount ? 'Hazir - Kanallar sayfasindan izlemeye baslayin'
+            : 'Baglanmak icin BAGLAN butonuna basin' });
     }
 }
 

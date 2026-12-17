@@ -38,11 +38,13 @@ const chans = [
     { badge: '10', title: 'Star TV' }, { badge: '11', title: 'NOW' }, { badge: '12', title: 'Kanal D' }
 ];
 
-/* 1. Kanallar: 36 groups, a group's channel list, the CANLI chip while playing */
+/* 1. Kanallar: 36 groups, a group's channel list, the preview card, the CANLI chip while playing */
 set('kanallar', 'statusChip', { text: 'CANLI', color: '#188038' });
 set('kanallar', 'subTxt', { text: '2368 kanal - TR Ulusal' });
 set('kanallar', 'groupsList', { items: groups, sel: 1 });
 set('kanallar', 'chanList', { items: chans, sel: 0 });
+set('kanallar', 'prevName', { text: 'TRT 1' });
+set('kanallar', 'prevMeta', { text: 'TR Ulusal - Kanal 1' });
 
 /* 2. Oynatici: TRT 1 playing, the zap list of its group */
 set('oynatici', 'statusChip', { text: 'CANLI', color: '#188038' });
@@ -54,12 +56,16 @@ set('oynatici', 'zapList', { items: chans, sel: 0 });
 /* 3. Favoriler (no chip while idle: hidden like the app does) */
 set('favoriler', 'statusChip', { hidden: true });
 set('favoriler', 'subTxt', { text: '3 favori' });
+set('favoriler', 'favCard', { link: '3 kanal' });
 set('favoriler', 'favList', { items: [{ badge: '', title: 'TRT 1' }, { badge: '', title: 'S Sport' }, { badge: '', title: 'TRT Belgesel' }] });
 
-/* 4. Ayarlar: the panel + the login state */
+/* 4. Ayarlar: the panel rows + the login state */
 set('ayarlar', 'statusChip', { hidden: true });
 set('ayarlar', 'subTxt', { text: '2368 kanal bagli' });
-set('ayarlar', 'infoTxt', { text: 'Host: http://xtest.rxlive.cfd:8080\nKullanici: 9dc92ec7\n2368 kanal, 36 grup' });
+set('ayarlar', 'sunucuRow', { text: 'http://xtest.rxlive.cfd:8080' });
+set('ayarlar', 'kullaniciRow', { text: '9dc92ec7' });
+set('ayarlar', 'durumRow', { text: '2368 kanal, 36 grup' });
+set('ayarlar', 'infoTxt', { text: 'Hazir - Kanallar sayfasindan izlemeye baslayin' });
 
 const TABS = ['Kanallar', 'Oynatici', 'Favoriler', 'Ayarlar'];
 fs.mkdirSync(OUT, { recursive: true });
