@@ -39,22 +39,26 @@ const chans = [
 ];
 
 /* 1. Kanallar: 36 groups, a group's channel list, the CANLI chip while playing */
-set('kanallar', 'kanallarMenu', { chips: 'CANLI|ok', sub: '2368 kanal - TR Ulusal' });
+set('kanallar', 'statusChip', { text: 'CANLI', color: '#188038' });
+set('kanallar', 'subTxt', { text: '2368 kanal - TR Ulusal' });
 set('kanallar', 'groupsList', { items: groups, sel: 1 });
 set('kanallar', 'chanList', { items: chans, sel: 0 });
 
 /* 2. Oynatici: TRT 1 playing, the zap list of its group */
-set('oynatici', 'oynaticiMenu', { chips: 'CANLI|ok', sub: 'TRT 1' });
-set('oynatici', 'nowHero', { value: 'TRT 1' });
+set('oynatici', 'statusChip', { text: 'CANLI', color: '#188038' });
+set('oynatici', 'subTxt', { text: 'TRT 1' });
+set('oynatici', 'nowHero', { text: 'TRT 1' });
 set('oynatici', 'stateTxt', { text: 'Oynuyor - ses ve goruntu ilk saniyede acilir' });
 set('oynatici', 'zapList', { items: chans, sel: 0 });
 
-/* 3. Favoriler */
-set('favoriler', 'favorilerMenu', { chips: '', sub: '3 favori' });
+/* 3. Favoriler (no chip while idle: hidden like the app does) */
+set('favoriler', 'statusChip', { hidden: true });
+set('favoriler', 'subTxt', { text: '3 favori' });
 set('favoriler', 'favList', { items: [{ badge: '', title: 'TRT 1' }, { badge: '', title: 'S Sport' }, { badge: '', title: 'TRT Belgesel' }] });
 
 /* 4. Ayarlar: the panel + the login state */
-set('ayarlar', 'ayarlarMenu', { chips: '', sub: '2368 kanal bagli' });
+set('ayarlar', 'statusChip', { hidden: true });
+set('ayarlar', 'subTxt', { text: '2368 kanal bagli' });
 set('ayarlar', 'infoTxt', { text: 'Host: http://xtest.rxlive.cfd:8080\nKullanici: 9dc92ec7\n2368 kanal, 36 grup' });
 
 const TABS = ['Kanallar', 'Oynatici', 'Favoriler', 'Ayarlar'];

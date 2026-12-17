@@ -6,62 +6,54 @@
       "kind": "gpu",
       "title": "SY IPTV",
       "entry": true,
-      "bg": "#000000",
+      "theme": "light",
+      "bg": "#eef1f5",
       "bgArea": "app",
       "components": [
         {
-          "name": "bg",
-          "rtype": "gpu",
-          "gpu": "mtrackBg",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": { "veil": 0.5 }
+          "name": "headerBg", "rtype": "gpu", "gpu": "rect",
+          "x": 40, "y": 92, "w": 2800, "h": 104,
+          "opts": { "color": "#ffffff", "radius": 22 }
         },
         {
-          "name": "kanallarMenu",
-          "rtype": "gpu",
-          "gpu": "mtrackShell",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": {
-            "app": "SY IPTV",
-            "tabs": "Kanallar, Oynatici, Favoriler, Ayarlar",
-            "sel": 0,
-            "chips": "",
-            "title": "Kanallar",
-            "sub": "baglanti yok",
-            "back": false,
-            "credit": "-",
-            "hu": "id8"
-          }
+          "name": "appTitle", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 118, "w": 320, "h": 52,
+          "opts": { "text": "SY IPTV", "size": 40, "font": "bold", "align": "left", "color": "#1a73e8", "wrap": false, "spacing": 1 }
         },
         {
-          "name": "groupsList",
-          "rtype": "gpu",
-          "gpu": "list",
-          "x": 48, "y": 190, "w": 600, "h": 640,
-          "opts": {
-            "items": [],
-            "sel": -1,
-            "top": 0,
-            "rowH": 96,
-            "chevron": false,
-            "empty": "giris yapin",
-            "color": ""
-          }
+          "name": "kanallarMenu", "rtype": "gpu", "gpu": "tabs",
+          "x": 430, "y": 104, "w": 1240, "h": 80,
+          "opts": { "items": "Kanallar, Oynatici, Favoriler, Ayarlar", "sel": 0, "style": "chips", "color": "", "size": 28 }
         },
         {
-          "name": "chanList",
-          "rtype": "gpu",
-          "gpu": "list",
-          "x": 700, "y": 190, "w": 2132, "h": 640,
-          "opts": {
-            "items": [],
-            "sel": -1,
-            "top": 0,
-            "rowH": 96,
-            "chevron": false,
-            "empty": "kanal yok",
-            "color": ""
-          }
+          "name": "subTxt", "rtype": "gpu", "gpu": "text",
+          "x": 1700, "y": 122, "w": 800, "h": 44,
+          "opts": { "text": "baglanti yok", "size": 27, "font": "label", "align": "right", "color": "#69747f", "wrap": false, "spacing": 0 }
+        },
+        {
+          "name": "statusChip", "rtype": "gpu", "gpu": "pill",
+          "x": 2540, "y": 112, "w": 260, "h": 64,
+          "opts": { "text": "", "color": "#69747f", "size": 26 }
+        },
+        {
+          "name": "groupsCard", "rtype": "gpu", "gpu": "card",
+          "x": 40, "y": 212, "w": 560, "h": 612,
+          "opts": { "title": "Gruplar", "badge": "", "link": "", "selected": false, "radius": 24, "size": 32, "color": "" }
+        },
+        {
+          "name": "groupsList", "rtype": "gpu", "gpu": "list",
+          "x": 56, "y": 288, "w": 528, "h": 520,
+          "opts": { "items": [], "sel": -1, "top": 0, "rowH": 86, "chevron": false, "empty": "giris yapin", "color": "" }
+        },
+        {
+          "name": "chanCard", "rtype": "gpu", "gpu": "card",
+          "x": 620, "y": 212, "w": 2220, "h": 612,
+          "opts": { "title": "Kanallar", "badge": "", "link": "", "selected": false, "radius": 24, "size": 32, "color": "" }
+        },
+        {
+          "name": "chanList", "rtype": "gpu", "gpu": "list",
+          "x": 636, "y": 288, "w": 2188, "h": 520,
+          "opts": { "items": [], "sel": -1, "top": 0, "rowH": 86, "chevron": false, "empty": "kanal yok", "color": "" }
         }
       ]
     },
@@ -69,90 +61,76 @@
       "name": "oynatici",
       "kind": "gpu",
       "title": "SY IPTV",
-      "bg": "#000000",
+      "theme": "light",
+      "bg": "#eef1f5",
       "bgArea": "app",
       "components": [
         {
-          "name": "bg",
-          "rtype": "gpu",
-          "gpu": "mtrackBg",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": { "veil": 0.5 }
+          "name": "headerBg", "rtype": "gpu", "gpu": "rect",
+          "x": 40, "y": 92, "w": 2800, "h": 104,
+          "opts": { "color": "#ffffff", "radius": 22 }
         },
         {
-          "name": "oynaticiMenu",
-          "rtype": "gpu",
-          "gpu": "mtrackShell",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": {
-            "app": "SY IPTV",
-            "tabs": "Kanallar, Oynatici, Favoriler, Ayarlar",
-            "sel": 1,
-            "chips": "",
-            "title": "Oynatici",
-            "sub": "",
-            "back": false,
-            "credit": "-",
-            "hu": "id8"
-          }
+          "name": "appTitle", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 118, "w": 320, "h": 52,
+          "opts": { "text": "SY IPTV", "size": 40, "font": "bold", "align": "left", "color": "#1a73e8", "wrap": false, "spacing": 1 }
         },
         {
-          "name": "nowHero",
-          "rtype": "gpu",
-          "gpu": "mtrackHero",
-          "x": 48, "y": 190, "w": 1400, "h": 230,
-          "opts": {
-            "label": "SIMDI OYNIYOR",
-            "value": "--",
-            "unit": "",
-            "size": 64,
-            "color": ""
-          }
+          "name": "oynaticiMenu", "rtype": "gpu", "gpu": "tabs",
+          "x": 430, "y": 104, "w": 1240, "h": 80,
+          "opts": { "items": "Kanallar, Oynatici, Favoriler, Ayarlar", "sel": 1, "style": "chips", "color": "", "size": 28 }
         },
         {
-          "name": "stateTxt",
-          "rtype": "gpu",
-          "gpu": "text",
-          "x": 48, "y": 440, "w": 1400, "h": 64,
-          "opts": {
-            "text": "kanal secilmedi",
-            "size": 40,
-            "font": "label",
-            "color": "dim",
-            "wrap": false,
-            "spacing": 0
-          }
+          "name": "subTxt", "rtype": "gpu", "gpu": "text",
+          "x": 1700, "y": 122, "w": 800, "h": 44,
+          "opts": { "text": "", "size": 27, "font": "label", "align": "right", "color": "#69747f", "wrap": false, "spacing": 0 }
         },
         {
-          "name": "stopPill",
-          "rtype": "gpu",
-          "gpu": "pill",
-          "x": 48, "y": 540, "w": 400, "h": 88,
-          "opts": { "text": "DURDUR", "color": "#e7222e", "size": 30 },
+          "name": "statusChip", "rtype": "gpu", "gpu": "pill",
+          "x": 2540, "y": 112, "w": 260, "h": 64,
+          "opts": { "text": "", "color": "#69747f", "size": 26 }
+        },
+        {
+          "name": "nowCard", "rtype": "gpu", "gpu": "card",
+          "x": 40, "y": 212, "w": 1220, "h": 612,
+          "opts": { "title": "", "badge": "", "link": "", "selected": false, "radius": 24, "size": 30, "color": "" }
+        },
+        {
+          "name": "nowLabel", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 252, "w": 700, "h": 40,
+          "opts": { "text": "SIMDI OYNIYOR", "size": 26, "font": "bold", "align": "left", "color": "#1a73e8", "wrap": false, "spacing": 2 }
+        },
+        {
+          "name": "nowHero", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 300, "w": 1140, "h": 110,
+          "opts": { "text": "--", "size": 84, "font": "bold", "align": "left", "color": "#12161c", "wrap": false, "spacing": 0 }
+        },
+        {
+          "name": "stateTxt", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 430, "w": 1140, "h": 56,
+          "opts": { "text": "kanal secilmedi", "size": 32, "font": "label", "align": "left", "color": "#69747f", "wrap": false, "spacing": 0 }
+        },
+        {
+          "name": "stopBtn", "rtype": "gpu", "gpu": "button",
+          "x": 84, "y": 640, "w": 420, "h": 120,
+          "opts": { "text": "DURDUR", "icon": "", "style": "primary", "size": 36, "radius": 26, "color": "#d93025" },
           "onTap": "event:stop"
         },
         {
-          "name": "favPill",
-          "rtype": "gpu",
-          "gpu": "pill",
-          "x": 500, "y": 540, "w": 560, "h": 88,
-          "opts": { "text": "FAVORIYE EKLE", "color": "#81c4ff", "size": 26 },
+          "name": "favBtn", "rtype": "gpu", "gpu": "button",
+          "x": 530, "y": 640, "w": 520, "h": 120,
+          "opts": { "text": "FAVORIYE EKLE", "icon": "", "style": "primary", "size": 34, "radius": 26, "color": "" },
           "onTap": "event:fav"
         },
         {
-          "name": "zapList",
-          "rtype": "gpu",
-          "gpu": "list",
-          "x": 1500, "y": 190, "w": 1332, "h": 640,
-          "opts": {
-            "items": [],
-            "sel": -1,
-            "top": 0,
-            "rowH": 96,
-            "chevron": false,
-            "empty": "kanal secilmedi",
-            "color": ""
-          }
+          "name": "zapCard", "rtype": "gpu", "gpu": "card",
+          "x": 1300, "y": 212, "w": 1540, "h": 612,
+          "opts": { "title": "Kanallar", "badge": "", "link": "", "selected": false, "radius": 24, "size": 32, "color": "" }
+        },
+        {
+          "name": "zapList", "rtype": "gpu", "gpu": "list",
+          "x": 1316, "y": 288, "w": 1508, "h": 520,
+          "opts": { "items": [], "sel": -1, "top": 0, "rowH": 86, "chevron": false, "empty": "kanal secilmedi", "color": "" }
         }
       ]
     },
@@ -160,47 +138,44 @@
       "name": "favoriler",
       "kind": "gpu",
       "title": "SY IPTV",
-      "bg": "#000000",
+      "theme": "light",
+      "bg": "#eef1f5",
       "bgArea": "app",
       "components": [
         {
-          "name": "bg",
-          "rtype": "gpu",
-          "gpu": "mtrackBg",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": { "veil": 0.5 }
+          "name": "headerBg", "rtype": "gpu", "gpu": "rect",
+          "x": 40, "y": 92, "w": 2800, "h": 104,
+          "opts": { "color": "#ffffff", "radius": 22 }
         },
         {
-          "name": "favorilerMenu",
-          "rtype": "gpu",
-          "gpu": "mtrackShell",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": {
-            "app": "SY IPTV",
-            "tabs": "Kanallar, Oynatici, Favoriler, Ayarlar",
-            "sel": 2,
-            "chips": "",
-            "title": "Favoriler",
-            "sub": "",
-            "back": false,
-            "credit": "-",
-            "hu": "id8"
-          }
+          "name": "appTitle", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 118, "w": 320, "h": 52,
+          "opts": { "text": "SY IPTV", "size": 40, "font": "bold", "align": "left", "color": "#1a73e8", "wrap": false, "spacing": 1 }
         },
         {
-          "name": "favList",
-          "rtype": "gpu",
-          "gpu": "list",
-          "x": 48, "y": 190, "w": 2784, "h": 640,
-          "opts": {
-            "items": [],
-            "sel": -1,
-            "top": 0,
-            "rowH": 104,
-            "chevron": false,
-            "empty": "henuz favori yok - Oynatici'dan ekleyin",
-            "color": ""
-          }
+          "name": "favorilerMenu", "rtype": "gpu", "gpu": "tabs",
+          "x": 430, "y": 104, "w": 1240, "h": 80,
+          "opts": { "items": "Kanallar, Oynatici, Favoriler, Ayarlar", "sel": 2, "style": "chips", "color": "", "size": 28 }
+        },
+        {
+          "name": "subTxt", "rtype": "gpu", "gpu": "text",
+          "x": 1700, "y": 122, "w": 800, "h": 44,
+          "opts": { "text": "", "size": 27, "font": "label", "align": "right", "color": "#69747f", "wrap": false, "spacing": 0 }
+        },
+        {
+          "name": "statusChip", "rtype": "gpu", "gpu": "pill",
+          "x": 2540, "y": 112, "w": 260, "h": 64,
+          "opts": { "text": "", "color": "#69747f", "size": 26 }
+        },
+        {
+          "name": "favCard", "rtype": "gpu", "gpu": "card",
+          "x": 40, "y": 212, "w": 2800, "h": 612,
+          "opts": { "title": "Favorilerim", "badge": "", "link": "", "selected": false, "radius": 24, "size": 32, "color": "" }
+        },
+        {
+          "name": "favList", "rtype": "gpu", "gpu": "list",
+          "x": 56, "y": 288, "w": 2768, "h": 520,
+          "opts": { "items": [], "sel": -1, "top": 0, "rowH": 88, "chevron": false, "empty": "Henuz favori yok - Oynatici sayfasindan ekleyin", "color": "" }
         }
       ]
     },
@@ -208,58 +183,50 @@
       "name": "ayarlar",
       "kind": "gpu",
       "title": "SY IPTV",
-      "bg": "#000000",
+      "theme": "light",
+      "bg": "#eef1f5",
       "bgArea": "app",
       "components": [
         {
-          "name": "bg",
-          "rtype": "gpu",
-          "gpu": "mtrackBg",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": { "veil": 0.5 }
+          "name": "headerBg", "rtype": "gpu", "gpu": "rect",
+          "x": 40, "y": 92, "w": 2800, "h": 104,
+          "opts": { "color": "#ffffff", "radius": 22 }
         },
         {
-          "name": "ayarlarMenu",
-          "rtype": "gpu",
-          "gpu": "mtrackShell",
-          "x": 0, "y": 76, "w": 2880, "h": 764,
-          "opts": {
-            "app": "SY IPTV",
-            "tabs": "Kanallar, Oynatici, Favoriler, Ayarlar",
-            "sel": 3,
-            "chips": "",
-            "title": "Ayarlar",
-            "sub": "",
-            "back": false,
-            "credit": "-",
-            "hu": "id8"
-          }
+          "name": "appTitle", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 118, "w": 320, "h": 52,
+          "opts": { "text": "SY IPTV", "size": 40, "font": "bold", "align": "left", "color": "#1a73e8", "wrap": false, "spacing": 1 }
         },
         {
-          "name": "loginRow",
-          "rtype": "gpu",
-          "gpu": "teleRow",
-          "x": 48, "y": 190, "w": 2784, "h": 104,
-          "opts": {
-            "label": "BAGLAN",
-            "sub": "Xtream panel ile giris",
-            "control": "none"
-          },
+          "name": "ayarlarMenu", "rtype": "gpu", "gpu": "tabs",
+          "x": 430, "y": 104, "w": 1240, "h": 80,
+          "opts": { "items": "Kanallar, Oynatici, Favoriler, Ayarlar", "sel": 3, "style": "chips", "color": "", "size": 28 }
+        },
+        {
+          "name": "subTxt", "rtype": "gpu", "gpu": "text",
+          "x": 1700, "y": 122, "w": 800, "h": 44,
+          "opts": { "text": "", "size": 27, "font": "label", "align": "right", "color": "#69747f", "wrap": false, "spacing": 0 }
+        },
+        {
+          "name": "statusChip", "rtype": "gpu", "gpu": "pill",
+          "x": 2540, "y": 112, "w": 260, "h": 64,
+          "opts": { "text": "", "color": "#69747f", "size": 26 }
+        },
+        {
+          "name": "ayarCard", "rtype": "gpu", "gpu": "card",
+          "x": 40, "y": 212, "w": 2800, "h": 612,
+          "opts": { "title": "Abonelik", "badge": "", "link": "", "selected": false, "radius": 24, "size": 32, "color": "" }
+        },
+        {
+          "name": "loginBtn", "rtype": "gpu", "gpu": "button",
+          "x": 84, "y": 300, "w": 480, "h": 116,
+          "opts": { "text": "BAGLAN", "icon": "", "style": "primary", "size": 38, "radius": 26, "color": "" },
           "onTap": "event:login"
         },
         {
-          "name": "infoTxt",
-          "rtype": "gpu",
-          "gpu": "text",
-          "x": 48, "y": 330, "w": 2784, "h": 420,
-          "opts": {
-            "text": "servis bekleniyor",
-            "size": 36,
-            "font": "label",
-            "color": "dim",
-            "wrap": true,
-            "spacing": 0
-          }
+          "name": "infoTxt", "rtype": "gpu", "gpu": "text",
+          "x": 84, "y": 450, "w": 2700, "h": 330,
+          "opts": { "text": "servis bekleniyor", "size": 34, "font": "label", "align": "left", "color": "#3d4854", "wrap": true, "spacing": 0 }
         }
       ]
     }

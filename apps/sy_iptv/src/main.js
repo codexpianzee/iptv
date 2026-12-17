@@ -122,13 +122,13 @@ function onSvcEvent(m) {
 
 /* ---- the app's values on the screens (ScreenApp.set draws only what changed) ---------------------- */
 const fit = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '.' : s; };
-function chipsNow() {
-    if (!svc.connected) return 'Servis yok|crit';
-    if (loggingIn) return 'Giris yapiliyor|warn';
-    if (!chanCount) return 'Bagli degil|warn';
-    if (playState === 'playing') return 'CANLI|ok';
-    if (playState === 'starting') return 'Baglaniyor|warn';
-    return '';
+function chipNow() {                       // the header's status pill: { text, color }
+    if (!svc.connected) return { text: 'Servis yok', color: '#d93025' };
+    if (loggingIn) return { text: 'Giris yapiliyor', color: '#e37400' };
+    if (!chanCount) return { text: 'Bagli degil', color: '#e37400' };
+    if (playState === 'playing') return { text: 'CANLI', color: '#188038' };
+    if (playState === 'starting') return { text: 'Baglaniyor', color: '#e37400' };
+    return { text: '', color: '#69747f' };
 }
 function stateText() {
     if (!svc.connected) return 'Servis bulunamadi - MGU Store\'dan SY IPTV service kurulu mu?';
@@ -140,25 +140,25 @@ function stateText() {
 }
 function render() {
     if (!screens || !screens.st) return;
-    const pg = screens.st.name, chips = chipsNow();
+    const pg = screens.st.name, chip = chipNow();
+    screens.set('statusChip', { text: chip.text, color: chip.color, hidden: !chip.text });
     if (pg === 'kanallar') {
-        screens.set('kanallarMenu', {
-            chips: chips,
-            sub: chanCount ? chanCount + ' kanal - ' + fit(selGroup >= 0 && groups[selGroup] ? groups[selGroup].name : '', 34) : 'baglanti yok'
+        screens.set('subTxt', {
+            text: chanCount ? chanCount + ' kanal - ' + fit(selGroup >= 0 && groups[selGroup] ? groups[selGroup].name : '', 32) : 'baglanti yok'
         });
         screens.set('groupsList', { items: groups.map((g) => ({ badge: String(g.n), title: g.name })) });
         screens.set('chanList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })) });
     } else if (pg === 'oynatici') {
-        screens.set('oynaticiMenu', { chips: chips, sub: playing ? fit(playing.name, 40) : '' });
-        screens.set('nowHero', { value: playing ? fit(playing.name, 24) : '--' });
+        screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
+        screens.set('nowHero', { text: playing ? fit(playing.name, 22) : '--' });
         screens.set('stateTxt', { text: stateText() });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
     } else if (pg === 'favoriler') {
-        screens.set('favorilerMenu', { chips: chips, sub: favs.length + ' favori' });
+        screens.set('subTxt', { text: favs.length + ' favori' });
         screens.set('favList', { items: favs.map((f) => ({ badge: '', title: f.name })) });
     } else if (pg === 'ayarlar') {
-        screens.set('ayarlarMenu', { chips: chips, sub: chanCount ? chanCount + ' kanal bagli' : 'bagli degil' });
+        screens.set('subTxt', { text: chanCount ? chanCount + ' kanal bagli' : 'bagli degil' });
         screens.set('infoTxt', { text:
             'Host: ' + (panel.host || '-') +
             '\nKullanici: ' + (panel.user || '-') +
