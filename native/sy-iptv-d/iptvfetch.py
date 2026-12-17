@@ -31,6 +31,7 @@ import argparse
 import http.client
 import json
 import os
+import socket
 import struct
 import sys
 import time
@@ -45,6 +46,100 @@ MP2_TYPES, AAC_TYPES = (0x03, 0x04), (0x0F,)
 def emit(o):
     sys.stdout.write(json.dumps(o) + '\n')
     sys.stdout.flush()
+
+
+# ---------------------------------------------------------------- DNS through the uplink's lease
+# Ported from RideTube's ytfetch.py (GPL-3.0, trnaslan/metube-idrive8): the system resolver
+# answers no internet names on the car - ask the uplink's DNS servers from /run/mgu-uplink/lease.json.
+
+LEASE = '/run/mgu-uplink/lease.json'
+
+
+def _skip_name(b, i):
+    while True:
+        n = b[i]
+        if n & 0xc0 == 0xc0:
+            return i + 2
+        if n == 0:
+            return i + 1
+        i += n + 1
+
+
+def resolve_a(host, servers, timeout=3):
+    qid = os.urandom(2)
+    q = (qid + b'\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00'
+         + b''.join(bytes([len(p)]) + p for p in host.rstrip('.').encode('idna').split(b'.'))
+         + b'\x00\x00\x01\x00\x01')
+    err = 'no server'
+    for srv in servers:
+        s = socket.socket(socket.AF_INET6 if ':' in srv else socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.settimeout(timeout)
+            s.sendto(q, (srv, 53))
+            r = s.recv(4096)
+            while r[:2] != qid:
+                r = s.recv(4096)
+            if r[3] & 15:
+                err = f'{srv}: rcode {r[3] & 15}'
+                continue
+            i = _skip_name(r, 12) + 4
+            ips = []
+            for _ in range(struct.unpack_from('>H', r, 6)[0]):
+                i = _skip_name(r, i)
+                typ, cls, _ttl, ln = struct.unpack_from('>HHIH', r, i)
+                i += 10
+                if typ == 1 and cls == 1 and ln == 4:
+                    ips.append(socket.inet_ntoa(r[i:i + 4]))
+                i += ln
+            if ips:
+                return ips
+            err = f'{srv}: no A record'
+        except (OSError, IndexError, struct.error) as e:
+            err = f'{srv}: {e}'
+        finally:
+            s.close()
+    raise socket.gaierror(socket.EAI_NONAME, f'{host}: lease DNS: {err}')
+
+
+def lease_servers(lease):
+    try:
+        with open(lease) as f:
+            return [s for s in json.load(f).get('dns', []) if isinstance(s, str)]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def _is_ip(h):
+    for fam in (socket.AF_INET, socket.AF_INET6):
+        try:
+            socket.inet_pton(fam, h)
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def install_dns(lease):
+    """The system resolver answers no internet names on the car: ask the uplink's DNS servers."""
+    if getattr(socket.getaddrinfo, '_lease', None) == lease:
+        return lease_servers(lease)
+    servers = lease_servers(lease)
+    if not servers:
+        return []
+    orig, cache = socket.getaddrinfo, {}
+
+    def getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        h = host.decode() if isinstance(host, bytes) else host
+        if not h or h == 'localhost' or _is_ip(h) or family == socket.AF_INET6:
+            return orig(host, port, family, type, proto, flags)
+        if h not in cache:
+            cache[h] = resolve_a(h, servers)
+        p = int(port or 0)
+        return [(socket.AF_INET, type or socket.SOCK_STREAM, proto, '', (ip, p)) for ip in cache[h]]
+
+    getaddrinfo._lease = lease
+    socket.getaddrinfo = getaddrinfo
+    return servers
 
 
 # ---- the byte source: HTTP (redirects, reconnect) or a local file for tests ----------------
@@ -473,7 +568,9 @@ def main():
     ap.add_argument('--max-s', type=float, default=1e9)
     ap.add_argument('--reconnect', action='store_true')
     ap.add_argument('--out', default='m3u.txt')
+    ap.add_argument('--lease', default=LEASE)
     a = ap.parse_args()
+    install_dns(a.lease)
     if a.cmd == 'login':
         login(a.url, a.dir, a.out)
         return
