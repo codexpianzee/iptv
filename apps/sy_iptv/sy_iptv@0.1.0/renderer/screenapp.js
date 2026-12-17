@@ -39,6 +39,7 @@ class ScreenApp extends EventEmitter {
         // a builder project { states } or the export's renderer/screens.json { design, screens }
         this.gpu = gpu; this.project = project && project.screens ? { states: project.screens } : project || { states: [] };
         this.view = opts.view || 'id8'; this.log = opts.log || console;
+        this.theme = opts.theme || null;     // setTheme(): a kit theme id for every screen, null = the screens' own
         this.st = null;            // the screen shown (its page copy: touches and set() change it), null = closed
         this.pages = {};           // name -> page copy, kept while the app is open (back to a screen: as it was)
         this.back = [];            // without hosts: the screens a tap opened this one from
@@ -138,6 +139,13 @@ class ScreenApp extends EventEmitter {
         return this;
     }
 
+    /** The kit theme every screen draws with (e.g. 'dark', 'light'); null: the screens' own theme. */
+    setTheme(id) {
+        this.theme = id || null;
+        if (this.st && !this.paused && this.gpu.ready) this._draw();
+        return this;
+    }
+
     /** Element `name`'s options on the shown screen (or the design). */
     get(name) {
         const find = (st) => st && (st.components || []).find((c) => c.name === name);
@@ -212,7 +220,7 @@ class ScreenApp extends EventEmitter {
     _draw(time) {
         if (!this.st || this.paused || !this.gpu.ready) return;
         const l = this._layout();
-        this.gpu.frame(record(l.st, { textScale: this.scale, time, view: this.view, design: l.design, area: l.area }));
+        this.gpu.frame(record(l.st, { textScale: this.scale, time, view: this.view, design: l.design, area: l.area, theme: this.theme }));
     }
     _soon() {            // set() many values in one turn: one frame
         if (this.drawing) return;

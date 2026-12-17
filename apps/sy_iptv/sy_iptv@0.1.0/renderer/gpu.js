@@ -101,7 +101,7 @@ function animate(type, o, s, i) {
  * Preview frames show the given values at once; animated ones glide with the kit's smoothing.
  */
 function record(st, opts = {}) {
-    const tg = opts.design || E.DESIGN, t = kitTheme(st.theme), area = opts.area || E.appArea(opts.view);
+    const tg = opts.design || E.DESIGN, t = kitTheme(opts.theme || st.theme), area = opts.area || E.appArea(opts.view);
     const rec = new Recorder(tg.w, tg.h, { textScale: opts.textScale || 1 });
     rec.clear([0, 0, 0, 0]);
     if (st.bg !== 'none') {

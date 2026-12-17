@@ -41,6 +41,17 @@ const THEMES = {
         glow: '#1a73e833', stripes: ['#1a73e8'], oil: '#d93025', bar: '#1a73e8', hang: '#0b57d0',
         sel: '#1a73e8', selText: '#ffffff', marker: '#1a73e8',
         ramp: ['#a8c7fa', '#1a73e8', '#0b57d0'], hotRamp: ['#a8c7fa', '#1a73e8', '#0b57d0', '#e37400', '#d93025'],
+        media: '#141a22',
+    },
+    dark: {
+        name: 'Dark (Android TV)',
+        bg: '#0f1216', panelTop: '#1c2129', panelBottom: '#171c23', panelEdge: '#2b333e',
+        tab: '#ffffff', track: '#252d38', tick: '#6d7a8a', text: '#eef2f7', dim: '#94a1b0',
+        accent: '#4c9aff', accent2: '#7ab8ff', ok: '#34c759', warn: '#ffb020', crit: '#ff453a', cold: '#4c9aff',
+        glow: '#4c9aff33', stripes: ['#4c9aff'], oil: '#ff453a', bar: '#4c9aff', hang: '#7ab8ff',
+        sel: '#4c9aff', selText: '#ffffff', marker: '#4c9aff',
+        ramp: ['#1f3a5f', '#4c9aff', '#7ab8ff'], hotRamp: ['#1f3a5f', '#4c9aff', '#ffb020', '#ff453a'],
+        media: '#0a0d12',
     },
     amber: {
         name: 'Night Amber',

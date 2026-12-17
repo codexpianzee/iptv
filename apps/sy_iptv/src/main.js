@@ -81,6 +81,7 @@ function svcSend(m) {
 let app = null, screens = null;
 let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
 let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
+let darkTheme = false;                     // data/theme.json: { "dark": true } -> the dark kit theme
 let favs = [];
 const listSel = { chanList: -2, zapList: -2, favList: -2, groupsList: -2 };   // a list's last sel: a scroll must not play
 
@@ -122,13 +123,13 @@ function onSvcEvent(m) {
 
 /* ---- the app's values on the screens (ScreenApp.set draws only what changed) ---------------------- */
 const fit = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '.' : s; };
-function chipNow() {                       // the header's status pill: { text, color }
-    if (!svc.connected) return { text: 'Servis yok', color: '#d93025' };
-    if (loggingIn) return { text: 'Giris yapiliyor', color: '#e37400' };
-    if (!chanCount) return { text: 'Bagli degil', color: '#e37400' };
-    if (playState === 'playing') return { text: 'CANLI', color: '#188038' };
-    if (playState === 'starting') return { text: 'Baglaniyor', color: '#e37400' };
-    return { text: '', color: '#69747f' };
+function chipNow() {                       // the header's status pill: { text, color } - theme tokens
+    if (!svc.connected) return { text: 'Servis yok', color: 'crit' };
+    if (loggingIn) return { text: 'Giris yapiliyor', color: 'warn' };
+    if (!chanCount) return { text: 'Bagli degil', color: 'warn' };
+    if (playState === 'playing') return { text: 'CANLI', color: 'ok' };
+    if (playState === 'starting') return { text: 'Baglaniyor', color: 'warn' };
+    return { text: '', color: 'dim' };
 }
 function stateText() {
     if (!svc.connected) return 'Servis bulunamadi - MGU Store\'dan SY IPTV service kurulu mu?';
@@ -174,6 +175,7 @@ function render() {
             : lastErr ? 'Hata: ' + lastErr
             : chanCount ? 'Hazir - Kanallar sayfasindan izlemeye baslayin'
             : 'Baglanmak icin BAGLAN butonuna basin' });
+        screens.set('themeRow', { on: darkTheme });
     }
 }
 
@@ -194,6 +196,12 @@ function onChange(name, o) {
             screens.set(name, { sel: PAGES.indexOf(from) });       // back later: this rail shows this page
             showScreen(to);
         }
+        return;
+    }
+    if (name === 'themeRow') {                                    // Koyu tema switch: the dark kit theme
+        darkTheme = !!o.on;
+        screens.setTheme(darkTheme ? 'dark' : 'light');
+        try { fs.writeFileSync(path.join(SOURCE, 'data', 'theme.json'), JSON.stringify({ dark: darkTheme })); } catch (e) { /* read-only */ }
         return;
     }
     if (name === 'groupsList') {                                  // a group tap: its channels
@@ -260,6 +268,9 @@ function startScreens(rhmiApp, hosts) {
     const rlog = { info: log, warn: log, error: log };
     const gpu = new RenderClient('sy_iptv', rlog);
     screens = new ScreenApp(gpu, design, { view: 'id8', log: rlog });
+    // the saved theme (data/theme.json: { "dark": true })
+    try { darkTheme = JSON.parse(fs.readFileSync(path.join(SOURCE, 'data', 'theme.json'), 'utf8')).dark === true; } catch (e) { darkTheme = false; }
+    screens.setTheme(darkTheme ? 'dark' : 'light');
     // a host state per screen: the HMI shows it -> the screen shows; BACK / HOME / popups through them
     screens.bindHosts(hosts, { open: (name) => showScreen(name), close: closeScreen });
     screens.on('show', () => render());                       // its values in its first frame

@@ -2,8 +2,9 @@
 /*
  * Design emulator for SY IPTV: renders the 4 screens with sample data through the
  * renderer's own software recorder (gpu.js renderPng - the same drawing code the
- * car's mgu-renderd runs) and writes emulator/index.html with the PNGs embedded.
- * Tabs switch screens (like the app's page rail); arrow keys too.
+ * car's mgu-renderd runs) in both themes (light / dark) and writes emulator/index.html
+ * with the PNGs embedded. Tabs switch screens; the theme buttons (or T) switch light/dark;
+ * arrow keys too; G shows all four screens.
  *
  * Usage: node tools/emulator.js
  */
@@ -39,7 +40,7 @@ const chans = [
 ];
 
 /* 1. Kanallar: 36 groups, a group's channel list, the preview card, the CANLI chip while playing */
-set('kanallar', 'statusChip', { text: 'CANLI', color: '#188038' });
+set('kanallar', 'statusChip', { text: 'CANLI', color: 'ok' });
 set('kanallar', 'subTxt', { text: '2368 kanal - TR Ulusal' });
 set('kanallar', 'groupsList', { items: groups, sel: 1 });
 set('kanallar', 'chanList', { items: chans, sel: 0 });
@@ -47,7 +48,7 @@ set('kanallar', 'prevName', { text: 'TRT 1' });
 set('kanallar', 'prevMeta', { text: 'TR Ulusal - Kanal 1' });
 
 /* 2. Oynatici: TRT 1 playing, the zap list of its group */
-set('oynatici', 'statusChip', { text: 'CANLI', color: '#188038' });
+set('oynatici', 'statusChip', { text: 'CANLI', color: 'ok' });
 set('oynatici', 'subTxt', { text: 'TRT 1' });
 set('oynatici', 'nowHero', { text: 'TRT 1' });
 set('oynatici', 'stateTxt', { text: 'Oynuyor - ses ve goruntu ilk saniyede acilir' });
@@ -69,14 +70,23 @@ set('ayarlar', 'infoTxt', { text: 'Hazir - Kanallar sayfasindan izlemeye baslayi
 
 const TABS = ['Kanallar', 'Oynatici', 'Favoriler', 'Ayarlar'];
 fs.mkdirSync(OUT, { recursive: true });
-const pngs = [];
-screens.forEach((st, i) => {
-    const png = renderPng({ states: screens }, i, 'id8');
-    const file = path.join(OUT, st.name + '.png');
-    fs.writeFileSync(file, png);
-    pngs.push(png.toString('base64'));
-    console.log('rendered ' + st.name + ' -> ' + file + ' (' + png.length + ' bytes)');
-});
+
+function renderSet(theme) {
+    screens.forEach((st) => { st.theme = theme; });
+    set('ayarlar', 'themeRow', { on: theme === 'dark' });
+    const list = [];
+    screens.forEach((st, i) => {
+        const png = renderPng({ states: screens }, i, 'id8');
+        const suffix = theme === 'dark' ? '-dark' : '';
+        const file = path.join(OUT, st.name + suffix + '.png');
+        fs.writeFileSync(file, png);
+        list.push(png.toString('base64'));
+        console.log('rendered ' + st.name + ' [' + theme + '] -> ' + file + ' (' + png.length + ' bytes)');
+    });
+    return list;
+}
+const pngsLight = renderSet('light');
+const pngsDark = renderSet('dark');
 
 const html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
@@ -85,10 +95,11 @@ const html = `<!doctype html>
   html, body { margin: 0; background: #06080a; color: #cfd6dd; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
   header { display: flex; align-items: center; gap: 18px; padding: 12px 18px; border-bottom: 1px solid #1b2a3a; }
   header b { color: #e7222e; letter-spacing: 2px; }
-  nav { display: flex; gap: 6px; }
-  nav button { background: #0d1218; color: #81c4ff; border: 1px solid #1b2a3a; padding: 7px 16px;
+  nav, .themes { display: flex; gap: 6px; }
+  nav button, .themes button { background: #0d1218; color: #81c4ff; border: 1px solid #1b2a3a; padding: 7px 16px;
     font: 600 13px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
   nav button.on { color: #fff; border-bottom: 3px solid #e7222e; }
+  .themes button.on { color: #fff; background: #1a73e8; border-color: #1a73e8; }
   .hint { margin-left: auto; color: #5b6b7a; font-size: 12px; }
   main { padding: 14px 18px 22px; }
   img { width: 100%; max-width: 1440px; display: block; border: 1px solid #16222e; background: #0a0a0b; }
@@ -101,25 +112,38 @@ const html = `<!doctype html>
 <header>
   <b>SY IPTV</b>
   <nav>${TABS.map((t, i) => `<button data-i="${i}">${t}</button>`).join('')}</nav>
-  <span class="hint">sol/sag ok: sayfa &middot; G: dort ekran &middot; 2880x960, gpu.js renderPng</span>
+  <span class="themes"><button data-t="light">Acik</button><button data-t="dark">Koyu</button></span>
+  <span class="hint">ok: sayfa &middot; T: tema &middot; G: dort ekran</span>
 </header>
 <main><img id="shot" alt=""></main>
-<div class="gridwrap"><div class="grid">${TABS.map((t, i) => `<figure><img data-i="${i}" src="data:image/png;base64,${pngs[i]}" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('')}</div></div>
+<div class="gridwrap"><div class="grid" id="grid"></div></div>
 <script>
-  var PNG = ${JSON.stringify(pngs)};
-  var NAMES = ${JSON.stringify(TABS)}, cur = 0;
-  var shot = document.getElementById('shot');
-  function show(i) {
-    cur = (i + NAMES.length) % NAMES.length;
-    shot.src = 'data:image/png;base64,' + PNG[cur];
+  var SETS = ${JSON.stringify({ light: pngsLight, dark: pngsDark })};
+  var NAMES = ${JSON.stringify(TABS)}, cur = 0, theme = 'light';
+  var shot = document.getElementById('shot'), grid = document.getElementById('grid');
+  function buildGrid() {
+    grid.innerHTML = NAMES.map(function (n, i) {
+      return '<figure><img data-i="' + i + '" src="data:image/png;base64,' + SETS[theme][i] + '" alt="' + n + '"><figcaption>' + n + '</figcaption></figure>';
+    }).join('');
+    Array.prototype.forEach.call(grid.querySelectorAll('img'), function (b) {
+      b.onclick = function () { document.body.classList.remove('gridv'); show(+b.dataset.i); };
+    });
+  }
+  function paint() {
+    shot.src = 'data:image/png;base64,' + SETS[theme][cur];
     shot.alt = NAMES[cur];
     Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.className = (+b.dataset.i === cur) ? 'on' : ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('.themes button'), function (b) { b.className = (b.dataset.t === theme) ? 'on' : ''; });
+    buildGrid();
   }
+  function show(i) { cur = (i + NAMES.length) % NAMES.length; paint(); }
+  function setTheme(t) { theme = t; paint(); }
   Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.onclick = function () { show(+b.dataset.i); }; });
-  Array.prototype.forEach.call(document.querySelectorAll('.grid img'), function (b) { b.onclick = function () { document.body.classList.remove('gridv'); show(+b.dataset.i); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('.themes button'), function (b) { b.onclick = function () { setTheme(b.dataset.t); }; });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft') show(cur - 1);
     else if (e.key === 'ArrowRight') show(cur + 1);
+    else if (e.key === 't' || e.key === 'T') setTheme(theme === 'light' ? 'dark' : 'light');
     else if (e.key === 'g' || e.key === 'G') document.body.classList.toggle('gridv');
   });
   show(0);
