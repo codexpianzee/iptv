@@ -35,7 +35,7 @@ const THEMES = {
     },
     light: {
         name: 'Light (Android TV)',
-        bg: '#eef1f5', panelTop: '#ffffff', panelBottom: '#f5f8fc', panelEdge: '#d7dee7',
+        bg: '#f3f5fa', panelTop: '#ffffff', panelBottom: '#fafbfe', panelEdge: '#e2e8f0',
         tab: '#ffffff', track: '#dfe5ec', tick: '#8a94a1', text: '#12161c', dim: '#69747f',
         accent: '#1a73e8', accent2: '#0b57d0', ok: '#188038', warn: '#e37400', crit: '#d93025', cold: '#1a73e8',
         glow: '#1a73e833', stripes: ['#1a73e8'], oil: '#d93025', bar: '#1a73e8', hang: '#0b57d0',

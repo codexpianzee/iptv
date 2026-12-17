@@ -157,7 +157,7 @@ function render() {
         screens.set('prevBadge', { hidden: !(fc && playing && String(fc.id) === String(playing.id)) });
     } else if (pg === 'oynatici') {
         screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
-        screens.set('nowHero', { text: playing ? fit(playing.name, 18) : '--' });
+        screens.set('nowHero', { text: playing ? fit(playing.name, 14) : '--' });
         screens.set('stateTxt', { text: stateText() });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
