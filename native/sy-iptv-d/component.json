@@ -1,7 +1,7 @@
 {
   "id": "sy-iptv-d",
   "kind": "tool",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "GPL-3.0-or-later",
   "title": "SY IPTV service (iDrive 8)",
   "description": "SY IPTV's service: fetches the live MPEG-TS stream (Xtream panel, m3u_plus), demuxes it to H.264 for the GPU decoder (ytdec) and MP2/AAC for the audio router (iptaud through ytalsa), with DoH fallback for panels whose DNS the car cannot resolve. Installed with the SY IPTV app.",
@@ -11,6 +11,8 @@
     "mgu-python": "1.0.2"
   },
   "uninstallable": true,
+  "internet": true,
+  "uids": "state/internet-uids",
   "mguHmi": ["ID8"],
   "files": [
     { "path": "iptvd.js", "from": "iptvd.js", "mode": "0644" },

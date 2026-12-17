@@ -433,6 +433,38 @@ def play(url, out_dir, max_s, reconnect):
     idxf.close()
 
 
+def login(url, out_dir, out_name):
+    """Download a playlist (m3u_plus can be tens of MB) to out_dir/out_name; runs as the fetch uid."""
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, out_name)
+    src = Source(url, False)
+    total = 0
+    try:
+        f = open(path + '.part', 'wb')
+        try:
+            while True:
+                try:
+                    d = src.read(65536)
+                except IOError as e:
+                    if str(e) == 'stream ended':
+                        break
+                    raise
+                if not d:
+                    break
+                f.write(d)
+                total += len(d)
+        finally:
+            f.close()
+        os.replace(path + '.part', path)
+        emit({'ev': 'ok', 'file': path, 'bytes': total})
+    except Exception as e:
+        try:
+            os.remove(path + '.part')
+        except Exception:
+            pass
+        emit({'ev': 'error', 'err': '%s: %s' % (type(e).__name__, e)})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cmd')
@@ -440,7 +472,11 @@ def main():
     ap.add_argument('--dir', required=True)
     ap.add_argument('--max-s', type=float, default=1e9)
     ap.add_argument('--reconnect', action='store_true')
+    ap.add_argument('--out', default='m3u.txt')
     a = ap.parse_args()
+    if a.cmd == 'login':
+        login(a.url, a.dir, a.out)
+        return
     if a.cmd != 'play':
         sys.exit('iptvfetch: unknown command %r' % a.cmd)
     play(a.url, a.dir, a.max_s, a.reconnect)

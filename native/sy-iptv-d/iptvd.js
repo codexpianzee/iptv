@@ -61,6 +61,90 @@ mkdirp(RUN);
 const log = (m) => { try { fs.appendFileSync(path.join(LOG, 'iptvd.log'), new Date().toISOString() + ' ' + m + '\n'); } catch (e) {} };
 const replyAll = (o) => { for (const c of clients.values()) { try { c.write(JSON.stringify(o) + '\n'); } catch (e) {} } };
 
+/* ---------- the internet uid: mgu-uplink lets out only the uids it lists, never root ----------
+ * RideTube's ytd.js mechanism (GPL-3.0, trnaslan/metube-idrive8): pick a free uid outside
+ * MainApp's app uid ranges, keep it in state/internet-uids (component.json "internet": true,
+ * "uids": "state/internet-uids" - the deploy tool publishes it to mgu-uplink's uids.d/sy-iptv-d),
+ * write the drop-in right away too, and run every network request in a child with that uid/gid. */
+const SELF = 'sy-iptv-d';
+const MAX_UID = 60000;
+const MAINAPPS = [{ root: '/usr/lib/oap-mainapp', hmi: 'HmiMain3D' }, { root: '/usr/lib/oap-mainapp21', hmi: 'Hmi8' }];
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+const linesOf = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n'); } catch (e) { return []; } };
+const listDir = (d) => { try { return fs.readdirSync(d); } catch (e) { return []; } };
+const isId = (n) => n > 0 && n === Math.floor(n);
+function mainappRanges() {
+    const have = MAINAPPS.filter((m) => fs.existsSync(path.join(m.root, 'config', 'base.json')));
+    let m = have.length === 1 ? have[0] : null;
+    if (have.length > 1) {
+        const running = listDir('/proc').filter((n) => /^\d+$/.test(n)).map((n) => (linesOf(path.join('/proc', n, 'comm'))[0] || '').trim());
+        const which = have.filter((x) => running.indexOf(x.hmi) >= 0);
+        m = which.length === 1 ? which[0] : null;
+    }
+    const c = m && readJson(path.join(m.root, 'config', 'base.json'));
+    if (!c) return null;
+    const rse = c.usableUidsAndGidsRse || {};
+    const ranges = [c.usableUidsAndGids].concat(Object.keys(rse).map((k) => rse[k]))
+        .filter((r) => r && isId(Number(r.min)) && Number(r.max) >= Number(r.min)).map((r) => ({ min: Number(r.min), max: Number(r.max) }));
+    return ranges.length ? { ranges: ranges, own: (Array.isArray(c.mainAppUids) ? c.mainAppUids : []).map(Number).filter(isId) } : null;
+}
+function takenIds(cfg, procs) {
+    const ids = {};
+    const add = (v) => { const n = Number(v); if (String(v).trim() !== '' && isId(n)) ids[n] = true; };
+    linesOf('/etc/passwd').forEach((l) => { const f = l.split(':'); add(f[2] || ''); add(f[3] || ''); });
+    linesOf('/etc/group').forEach((l) => add(l.split(':')[2] || ''));
+    listDir('/var/opt/public/oap').forEach((n) => { const m = /^oap_(\d+)$/.exec(n); if (m) add(m[1]); });
+    const mgr = '/var/opt/public/oap/oap_12201';
+    listDir(path.join(mgr, 'data', 'apps')).forEach((n) => { const e = readJson(path.join(mgr, 'data', 'apps', n)); add(e && e.userId !== undefined ? e.userId : ''); });
+    linesOf(path.join(mgr, 'security', 'uids.txt')).forEach((l) => add(l.split('=')[0]));
+    const dropins = '/var/opt/mgu-uplink/uids.d';
+    listDir(dropins).filter((n) => n !== SELF && !/^\./.test(n))
+        .forEach((n) => linesOf(path.join(dropins, n)).forEach((l) => l.split('#')[0].split(/[\s,]+/).forEach(add)));
+    const upd = readJson('/var/opt/mgu-updater/state/uids.json') || {};
+    Object.keys(upd).forEach((k) => add(upd[k]));
+    (cfg ? cfg.own : []).forEach(add);
+    if (procs) {
+        listDir('/proc').filter((n) => /^\d+$/.test(n)).forEach((pid) => linesOf(path.join('/proc', pid, 'status')).forEach((l) => {
+            const m = /^[UG]id:\s+(.*)$/.exec(l);
+            if (m) m[1].split(/\s+/).forEach(add);
+        }));
+    }
+    return ids;
+}
+function writeIfChanged(file, text) {
+    try { if (fs.readFileSync(file, 'utf8') === text) return; } catch (e) { /* not there yet */ }
+    fs.writeFileSync(file + '.tmp', text, 0o644);
+    fs.renameSync(file + '.tmp', file);
+}
+function pickFetchUid() {
+    const kept = Number((readJson(path.join(STATE, 'uids.json')) || {}).fetch);
+    const cfg = mainappRanges();
+    const inRange = (u) => !!cfg && cfg.ranges.some((r) => u >= r.min && u <= r.max);
+    let uid = null;
+    if (isId(kept) && !takenIds(cfg, false)[kept] && !inRange(kept)) uid = kept;
+    else if (cfg) {
+        const all = takenIds(cfg, true);
+        let u = Math.max.apply(null, cfg.ranges.map((r) => r.max)) + 1;
+        while (u <= MAX_UID && (all[u] || inRange(u))) u++;
+        if (u <= MAX_UID) { uid = u; log('internet uid: ' + u + (isId(kept) ? ' (' + kept + ' is taken)' : '')); }
+    }
+    if (uid === null) {
+        log('internet uid: none: ' + (cfg ? 'no free uid below ' + MAX_UID : "MainApp's config/base.json cannot be read"));
+        return null;
+    }
+    try { writeIfChanged(path.join(STATE, 'uids.json'), JSON.stringify({ fetch: uid }) + '\n'); } catch (e) {}
+    try { writeIfChanged(path.join(STATE, 'internet-uids'), uid + '\n'); } catch (e) {}
+    const uplink = '/var/opt/mgu-uplink';
+    if (fs.existsSync(path.join(uplink, 'current')) || fs.existsSync(path.join(uplink, 'uids.d'))) {
+        try { mkdirp(path.join(uplink, 'uids.d')); writeIfChanged(path.join(uplink, 'uids.d', SELF), uid + '\n'); } catch (e) { log('internet uid: uplink drop-in: ' + e.message); }
+    }
+    return uid;
+}
+let fetchUid = null;
+try { fetchUid = pickFetchUid(); } catch (e) { log('internet uid: ' + e.message); }
+const netIds = () => (fetchUid ? { uid: fetchUid, gid: fetchUid } : null);
+if (fetchUid) { try { fs.chownSync(CACHE, fetchUid, fetchUid); } catch (e) { log('cache chown: ' + e.message); } }
+
 /* ---------- HTTP with redirects + a DoH fallback for names the car's DNS cannot resolve ---- */
 function urlJoin(base, loc) {              /* Node 8 has no URL global: what these two need of it */
     if (/^http:\/\//.test(loc)) return loc;
@@ -152,19 +236,42 @@ function xtreamUrl(host, user, pass) {
     return h.replace(/\/$/, '') + '/get.php?username=' + encodeURIComponent(user) +
         '&password=' + encodeURIComponent(pass) + '&type=m3u_plus&output=ts';
 }
+/* the playlist download runs as the fetch uid (iptvfetch.py login): the uplink lets out only
+ * listed uids, root never - the daemon's own getaddrinfo fails with EAI_AGAIN otherwise. */
+function loginViaFetchUid(url, cb) {
+    let done = false;
+    const finish = (e, text) => { if (done) return; done = true; cb(e, text); };
+    let p;
+    try {
+        p = cp.spawn(PY3, ['-I', FETCH, 'login', url, '--dir', CACHE, '--out', 'm3u.txt'],
+            Object.assign({ cwd: '/', stdio: ['ignore', 'pipe', 'pipe'] }, netIds()));
+    } catch (e) { return finish(e); }
+    readline.createInterface({ input: p.stdout }).on('line', (l) => {
+        let m;
+        try { m = JSON.parse(l); } catch (e) { log('login out: ' + l.slice(0, 160)); return; }
+        if (m.ev === 'ok' && m.file) {
+            try { const body = fs.readFileSync(m.file); try { fs.unlinkSync(m.file); } catch (e) {} finish(null, body.toString('utf8')); }
+            catch (e) { finish(e); }
+        } else if (m.ev === 'error') finish(new Error(m.err || 'fetch error'));
+    });
+    readline.createInterface({ input: p.stderr }).on('line', (l) => log('login fetch: ' + l.slice(0, 200)));
+    p.on('exit', (code) => { if (!done) finish(new Error('login fetch exit ' + code)); });
+}
 function cmdLogin(a, reply) {
     const url = a.url || xtreamUrl(String(a.host || ''), String(a.user || ''), String(a.pass || ''));
     log('login: ' + (a.url ? 'm3u url' : a.host));
-    getUrl(url, (e, body) => {
+    const done = (e, body) => {
         if (e) { log('login failed: ' + e.message); return reply({ ev: 'error', err: 'listeye erisilemedi: ' + e.message }); }
-        const list = parseM3U(body.toString('utf8'));
+        const list = parseM3U(body);
         const groups = {};
         for (const c of list) groups[c.group] = (groups[c.group] || 0) + 1;
         chans = { at: Date.now(), src: a.host || a.url, channels: list };
         try { fs.writeFileSync(CH_FILE + '.tmp', JSON.stringify(chans)); fs.renameSync(CH_FILE + '.tmp', CH_FILE); } catch (x) { log('channels not saved: ' + x.message); }
         log('login ok: ' + list.length + ' channels, ' + Object.keys(groups).length + ' groups');
         reply({ ev: 'channels', n: list.length, groups: groups });
-    });
+    };
+    if (fetchUid) loginViaFetchUid(url, done);
+    else getUrl(url, (e, body) => done(e, e ? null : body.toString('utf8')));
 }
 function cmdList(a, reply) {
     if (!chans) return reply({ ev: 'error', err: 'giris yok' });
@@ -185,8 +292,10 @@ function killLive() {
     try { fs.unlinkSync(VIDEO_OUT); } catch (e) {}
     try { for (const f of ['video.h264', 'index.bin', 'audio.es']) fs.unlinkSync(path.join(CACHE, f)); } catch (e) {}
 }
-function spawnLine(name, cmd, args, onLine, onExit) {
-    const p = cp.spawn(cmd, args, { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] });
+function spawnLine(name, cmd, args, onLine, onExit, ids) {
+    const o = { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] };
+    if (ids) { o.uid = ids.uid; o.gid = ids.gid; }
+    const p = cp.spawn(cmd, args, o);
     p.stdin.on('error', () => {});
     readline.createInterface({ input: p.stdout }).on('line', (l) => { try { onLine(JSON.parse(l)); } catch (e) { log(name + ' out: ' + l.slice(0, 120)); } });
     readline.createInterface({ input: p.stderr }).on('line', (l) => log(name + ': ' + l.slice(0, 300)));
@@ -214,7 +323,8 @@ function cmdPlay(a, reply) {
             if (m.ev === 'reconnect') log('fetch reconnect');
             if (m.ev === 'end') { live.state = 'ended'; replyAll(statusObj()); }
         },
-        (code) => { log('fetch exit ' + code); if (live.state !== 'zap') { live.state = 'ended'; killLive(); replyAll(statusObj()); } });
+        (code) => { log('fetch exit ' + code); if (live.state !== 'zap') { live.state = 'ended'; killLive(); replyAll(statusObj()); } },
+        netIds());
     reply({ ev: 'ok', chan: c });
 }
 function startVideo() {
