@@ -44,10 +44,19 @@ const VIDEO_OUT = process.env.IPTV_VIDEO || '/dev/shm/mgu-video-iptv';
 const RECT = process.env.IPTV_RECT || '1280x720';
 const LOG = path.join(BASE, 'log');
 
-fs.mkdirSync(CACHE, { recursive: true });
-fs.mkdirSync(STATE, { recursive: true });
-fs.mkdirSync(LOG, { recursive: true });
-fs.mkdirSync(RUN, { recursive: true });
+/* Node 8 has no mkdirSync(..., {recursive:true}): the option is ignored and an
+ * existing directory throws EEXIST - right here at load, before the handler
+ * below is installed, so the daemon crashed in a Restart loop. mkdirp: create
+ * the missing levels, an existing directory is fine. */
+function mkdirp(p) {
+    try { fs.mkdirSync(p, 0o755); return; } catch (e) { if (e.code === 'EEXIST') return; if (e.code !== 'ENOENT') throw e; }
+    mkdirp(path.dirname(p));
+    try { fs.mkdirSync(p, 0o755); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+}
+mkdirp(CACHE);
+mkdirp(STATE);
+mkdirp(LOG);
+mkdirp(RUN);
 
 const log = (m) => { try { fs.appendFileSync(path.join(LOG, 'iptvd.log'), new Date().toISOString() + ' ' + m + '\n'); } catch (e) {} };
 const replyAll = (o) => { for (const c of clients.values()) { try { c.write(JSON.stringify(o) + '\n'); } catch (e) {} } };
