@@ -23,8 +23,10 @@ echo "== sy_iptv8@$APP_VER (the app's source package) =="
 # the app is a source package: the tree (prebuilt renderer + rhmiData) + the app's src
 # the head unit builds it against the oap-sdk from a donor app already on the unit
 TGZ="$OUT/sy_iptv8@$APP_VER.tgz"
+# the source package's layout is oap_link.js packSource's: mgu-app.json and the
+# modules at the tarball's root, the staged tree at its own folder - never a
+# version prefix (mgu-deploy's validateArtifact wants mgu-app.json at the root)
 tar -czf "$TGZ" -C "$APP" \
-    --transform "s,^,sy_iptv8@$APP_VER/," \
     mgu-app.json \
     app.json \
     icon.png \
