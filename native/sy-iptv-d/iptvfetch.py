@@ -65,7 +65,7 @@ def _skip_name(b, i):
         i += n + 1
 
 
-def resolve_a(host, servers, timeout=3):
+def resolve_a(host, servers, timeout=3, source=None):
     qid = os.urandom(2)
     q = (qid + b'\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00'
          + b''.join(bytes([len(p)]) + p for p in host.rstrip('.').encode('idna').split(b'.'))
@@ -75,6 +75,13 @@ def resolve_a(host, servers, timeout=3):
         s = socket.socket(socket.AF_INET6 if ':' in srv else socket.AF_INET, socket.SOCK_DGRAM)
         try:
             s.settimeout(timeout)
+            # kernels without port-selector rules: an unbound query follows the
+            # car route when the networks overlap - bind to the lease's dnsSource
+            if source:
+                try:
+                    s.bind((source, 0))
+                except OSError:
+                    pass
             s.sendto(q, (srv, 53))
             r = s.recv(4096)
             while r[:2] != qid:
@@ -109,6 +116,16 @@ def lease_servers(lease):
         return []
 
 
+def lease_source(lease):
+    """The lease's dnsSource (its IPv4 address) on kernels without port-selector DNS rules, else None."""
+    try:
+        with open(lease) as f:
+            v = json.load(f).get('dnsSource')
+        return v if isinstance(v, str) and _is_ip(v) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def _is_ip(h):
     for fam in (socket.AF_INET, socket.AF_INET6):
         try:
@@ -126,6 +143,7 @@ def install_dns(lease):
     servers = lease_servers(lease)
     if not servers:
         return []
+    source = lease_source(lease)
     orig, cache = socket.getaddrinfo, {}
 
     def getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
@@ -133,7 +151,7 @@ def install_dns(lease):
         if not h or h == 'localhost' or _is_ip(h) or family == socket.AF_INET6:
             return orig(host, port, family, type, proto, flags)
         if h not in cache:
-            cache[h] = resolve_a(h, servers)
+            cache[h] = resolve_a(h, servers, source=source)
         p = int(port or 0)
         return [(socket.AF_INET, type or socket.SOCK_STREAM, proto, '', (ip, p)) for ip in cache[h]]
 
