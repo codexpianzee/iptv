@@ -360,6 +360,29 @@ function cmdZap(a, reply) {
     if (n) cmdPlay({ id: n.id }, reply);
 }
 
+/* ---------- diag: read-only report for the app's Ayarlar page (no settings changed) -------------- */
+function cmdDiag(a, reply) {
+    const info = { uid: fetchUid };
+    try { info.dropin = String(fs.readFileSync('/var/opt/mgu-uplink/uids.d/' + SELF, 'utf8')).trim(); } catch (e) { info.dropin = 'yok (' + e.code + ')'; }
+    try { info.dropins = fs.readdirSync('/var/opt/mgu-uplink/uids.d').join(' '); } catch (e) { info.dropins = 'ERR ' + e.code; }
+    try { info.internetUids = String(fs.readFileSync(path.join(STATE, 'internet-uids'), 'utf8')).trim(); } catch (e) { info.internetUids = 'yok'; }
+    info.uplink = fs.existsSync('/var/opt/mgu-uplink/current') ? 'var' : 'yok';
+    try { info.lease = JSON.parse(fs.readFileSync('/run/mgu-uplink/lease.json', 'utf8')); } catch (e) { info.lease = 'yok (' + e.code + ')'; }
+    let done = false;
+    const finish = (probe) => { if (done) return; done = true; reply({ ev: 'diag', info: info, probe: probe }); };
+    let p;
+    try { p = cp.spawn(PY3, ['-I', FETCH, 'diag', '--dir', CACHE], Object.assign({ cwd: '/', stdio: ['ignore', 'pipe', 'pipe'] }, netIds())); }
+    catch (e) { return finish({ err: e.message }); }
+    readline.createInterface({ input: p.stdout }).on('line', (l) => {
+        let m;
+        try { m = JSON.parse(l); } catch (e) { return; }
+        if (m.ev === 'diag') finish(m.data);
+    });
+    readline.createInterface({ input: p.stderr }).on('line', (l) => log('diag: ' + l.slice(0, 200)));
+    p.on('exit', (code) => finish({ err: 'diag exit ' + code }));
+    setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} finish({ err: 'zaman asimi' }); }, 20000);
+}
+
 /* ---------- the control socket ------------------------------------------------------------------ */
 const clients = new Map();
 let cid = 0;
@@ -378,6 +401,7 @@ const server = net.createServer((s) => {
         else if (m.cmd === 'list') cmdList(m, reply);
         else if (m.cmd === 'play') cmdPlay(m, reply);
         else if (m.cmd === 'zap') cmdZap(m, reply);
+        else if (m.cmd === 'diag') cmdDiag(m, reply);
         else if (m.cmd === 'stop') { killLive(); reply({ ev: 'ok' }); }
         else reply({ ev: 'error', err: 'cmd?' });
     });

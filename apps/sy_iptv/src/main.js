@@ -82,6 +82,7 @@ let app = null, screens = null;
 let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
 let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
 let darkTheme = false;                     // data/theme.json: { "dark": true } -> the dark kit theme
+let diag = null, diagAsked = 0;            // the service's read-only diagnostic report (Ayarlar page)
 let favs = [];
 const listSel = { chanList: -2, zapList: -2, favList: -2, groupsList: -2 };   // a list's last sel: a scroll must not play
 
@@ -118,7 +119,22 @@ function onSvcEvent(m) {
         loggingIn = false;
         lastErr = String(m.err || '');
         log('service: ' + lastErr);
+    } else if (m.ev === 'diag') {
+        diag = { info: m.info || {}, probe: m.probe || {} };
     }
+}
+
+/* the read-only diagnostic report (Ayarlar page): fetch uid, uplink drop-in, lease, probe results */
+function diagText() {
+    if (!diag) return '';
+    const i = diag.info || {}, p = diag.probe || {}, L = [];
+    L.push('uid=' + (i.uid == null ? '-' : i.uid) + ' dropin=' + (i.dropin || '-') + ' internetUids=' + (i.internetUids || '-') + ' uplink=' + (i.uplink || '-'));
+    const l = i.lease;
+    if (l && typeof l === 'object') L.push('lease: ip=' + (l.ip || '-') + ' if=' + (l.interface || '-') + ' router=' + (l.router || '-') + ' dns=' + (l.dns || []).join(',') + ' src=' + (l.dnsSource || '-'));
+    else L.push('lease: ' + l);
+    L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-'));
+    L.push('tcpDNS=' + (p.tcp_dns || '-') + ' udp1111=' + (p.udp_1111 || '-') + ' tcp1111=' + (p.tcp_1111 || '-') + (p.err ? ' err=' + p.err : ''));
+    return L.join('\n');
 }
 
 /* ---- the app's values on the screens (ScreenApp.set draws only what changed) ---------------------- */
@@ -176,6 +192,8 @@ function render() {
             : chanCount ? 'Hazir - Kanallar sayfasindan izlemeye baslayin'
             : 'Baglanmak icin BAGLAN butonuna basin' });
         screens.set('themeRow', { on: darkTheme });
+        screens.set('diagTxt', { text: diagText() });
+        if (svc.connected && Date.now() - diagAsked > 15000) { diagAsked = Date.now(); svcSend({ cmd: 'diag' }); }
     }
 }
 

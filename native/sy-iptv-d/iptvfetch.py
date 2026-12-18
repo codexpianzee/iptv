@@ -578,16 +578,86 @@ def login(url, out_dir, out_name):
         emit({'ev': 'error', 'err': '%s: %s' % (type(e).__name__, e)})
 
 
+def diag(out_dir):
+    """Read-only diagnostics: what this process (the fetch uid) can reach. One diag JSON line."""
+    out = {'uid': os.getuid(), 'gid': os.getgid()}
+    try:
+        out['gai'] = socket.getaddrinfo('xtest.rxlive.cfd', 80, 0, socket.SOCK_STREAM)[0][4][0]
+    except Exception as e:
+        out['gai'] = '%s: %s' % (type(e).__name__, e)
+    lease = None
+    try:
+        with open(LEASE) as f:
+            lease = json.load(f)
+        out['lease'] = {k: lease.get(k) for k in ('ip', 'router', 'dns', 'dnsSource', 'interface', 'prefix')}
+    except Exception as e:
+        out['lease'] = '%s: %s' % (type(e).__name__, e)
+    servers = [s for s in lease.get('dns', []) if isinstance(s, str)] if isinstance(lease, dict) else []
+    src = lease.get('dnsSource') if isinstance(lease, dict) else None
+
+    def udp(dst, port, bind=None):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(2)
+        try:
+            if bind:
+                try:
+                    s.bind((bind, 0))
+                except OSError as e:
+                    return 'bind(%s): %s' % (bind, e)
+            q = b'\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x04test\x00'
+            s.sendto(q, (dst, port))
+            try:
+                s.recv(64)
+                return 'reply'
+            except socket.error as e:
+                return 'sent, no reply: %s' % (e,)
+        except Exception as e:
+            return '%s: %s' % (type(e).__name__, e)
+        finally:
+            s.close()
+
+    def tcp(dst, port, bind=None):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(3)
+        try:
+            if bind:
+                try:
+                    s.bind((bind, 0))
+                except OSError as e:
+                    return 'bind(%s): %s' % (bind, e)
+            s.connect((dst, port))
+            return 'connected'
+        except Exception as e:
+            return '%s: %s' % (type(e).__name__, e)
+        finally:
+            s.close()
+
+    if servers:
+        out['udp_dns_nobind'] = udp(servers[0], 53)
+        out['tcp_dns'] = tcp(servers[0], 53)
+        if src:
+            out['udp_dns_bind'] = udp(servers[0], 53, src)
+            out['tcp_dns_bind'] = tcp(servers[0], 53, src)
+    out['udp_1111'] = udp('1.1.1.1', 53)
+    out['tcp_1111'] = tcp('1.1.1.1', 80)
+    if src:
+        out['udp_1111_bind'] = udp('1.1.1.1', 53, src)
+    emit({'ev': 'diag', 'data': out})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cmd')
-    ap.add_argument('url')
+    ap.add_argument('url', nargs='?', default='')
     ap.add_argument('--dir', required=True)
     ap.add_argument('--max-s', type=float, default=1e9)
     ap.add_argument('--reconnect', action='store_true')
     ap.add_argument('--out', default='m3u.txt')
     ap.add_argument('--lease', default=LEASE)
     a = ap.parse_args()
+    if a.cmd == 'diag':
+        diag(a.dir)
+        return
     install_dns(a.lease)
     if a.cmd == 'login':
         login(a.url, a.dir, a.out)
