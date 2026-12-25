@@ -27,16 +27,16 @@ function set(screenName, name, opts) {
 
 /* sample data, like the app's render() sets from the service */
 const groups = [
-    { badge: '411', title: 'TR Dizi' }, { badge: '312', title: 'TR Ulusal' }, { badge: '289', title: 'TR Cocuk' },
+    { badge: '411', title: 'TR Dizi' }, { badge: '312', title: 'TR Ulusal' }, { badge: '289', title: 'TR Çocuk' },
     { badge: '244', title: 'TR Spor' }, { badge: '198', title: 'TR Belgesel' }, { badge: '186', title: 'TR Haber' },
-    { badge: '163', title: 'TR Muzik' }, { badge: '147', title: 'TR Sinema' }, { badge: '112', title: 'Ingilizce' },
-    { badge: '96', title: 'Alman' }, { badge: '74', title: 'Arapca' }, { badge: '51', title: 'Kurtce' }
+    { badge: '163', title: 'TR Müzik' }, { badge: '147', title: 'TR Sinema' }, { badge: '112', title: 'İngilizce' },
+    { badge: '96', title: 'Almanca' }, { badge: '74', title: 'Arapça' }, { badge: '51', title: 'Kürtçe' }
 ];
 const chans = [
-    { badge: '1', title: 'TRT 1' }, { badge: '2', title: 'TRT 2' }, { badge: '3', title: 'TRT Haber' },
-    { badge: '4', title: 'TRT Spor' }, { badge: '5', title: 'TRT Belgesel' }, { badge: '6', title: 'TRT Cocuk' },
-    { badge: '7', title: 'TRT Muzik' }, { badge: '8', title: 'ATV' }, { badge: '9', title: 'Show TV' },
-    { badge: '10', title: 'Star TV' }, { badge: '11', title: 'NOW' }, { badge: '12', title: 'Kanal D' }
+    { badge: '1', title: 'TRT 1' }, { badge: '2', title: 'TRT Türk' }, { badge: '3', title: 'TRT Haber' },
+    { badge: '4', title: 'TRT Spor' }, { badge: '5', title: 'TRT Belgesel' }, { badge: '6', title: 'TRT Çocuk' },
+    { badge: '7', title: 'TRT Müzik' }, { badge: '8', title: 'İstanbul TV' }, { badge: '9', title: 'Doğa Belgesel' },
+    { badge: '10', title: 'Şampiyonlar' }, { badge: '11', title: 'NOW' }, { badge: '12', title: 'Kanal D' }
 ];
 
 /* 1. Kanallar: 36 groups, a group's channel list, the preview card, the CANLI chip while playing */

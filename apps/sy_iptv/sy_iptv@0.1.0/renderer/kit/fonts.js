@@ -45,4 +45,19 @@ function measure(f, s) {
     return w;
 }
 
-module.exports = { get, measure };
+/** A glyph for one code point: the family's own; else the same size from 'mont' (it has the Turkish
+ *  Ğ ğ İ ı Ş ş ... the other families lack); else the '?' glyph.
+ *  Returns [font, glyph, scale] - scale turns the glyph's atlas units into px at `size`. */
+function pick(f, fb, cp, size) {
+    if (f.glyphs[cp]) return [f, f.glyphs[cp], size / f.size];
+    if (fb && fb !== f && fb.glyphs[cp]) return [fb, fb.glyphs[cp], size / fb.size];
+    return [f, f.glyphs[63], size / f.size];
+}
+
+/** Advance width (px) of one code point at `size`, with the mont fallback. */
+function advance(f, fb, cp, size) {
+    const p = pick(f, fb, cp, size);
+    return p[1] ? p[1][6] * p[2] : 0;
+}
+
+module.exports = { get, measure, pick, advance };

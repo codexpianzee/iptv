@@ -499,6 +499,7 @@ def play(url, out_dir, max_s, reconnect):
             _, es = pes(payload, pusi)
             if es:
                 af.write(es)
+                af.flush()               # iptaud/ytalsa read this file while it grows
                 bytes_a += len(es)
             continue
         if pid != vid:
@@ -523,7 +524,10 @@ def play(url, out_dir, max_s, reconnect):
                 wh = sps_wh(pend[:pos])
                 if not wh:
                     continue                 # no SPS yet: wait for more ES
-                idxf.write(struct.pack('<4sHHHHHI', b'MGYI', 1, wh[0], wh[1], 25, 1, 0))
+                # ytdec/src/index.h: 32-byte header - MGYI, version 1, w, h, fps num/den,
+                # 2 pad, the record count at offset 16 (updated below), 12 pad
+                idxf.write(struct.pack('<4sHHHHHxxI12x', b'MGYI', 1, wh[0], wh[1], 25, 1, 0))
+                idxf.flush()
                 hdr_done = True
                 emit({'ev': 'stream', 'w': wh[0], 'h': wh[1], 'fps': 25,
                       'audio': audio_k, 'rate': 48000})
@@ -531,10 +535,14 @@ def play(url, out_dir, max_s, reconnect):
             scan.i = max(0, scan.i - pos)
             ms = int(round((pend_pts - base_pts) / 90.0)) if pend_pts is not None else frames * 40
             vf.write(au)
+            vf.flush()                   # ytdec reads video.h264 while it grows
             idxf.write(struct.pack('<IQIB', ms & 0xFFFFFFFF, vpos, len(au), 1 if idr else 0))
+            idxf.flush()
             vpos += len(au)
             frames += 1
-            if frames % 50 == 0:
+            # the reader takes the bytes, then their records, then the count (offset 16)
+            os.pwrite(idxf.fileno(), struct.pack('<I', frames), 16)
+            if frames % 25 == 0:
                 emit({'ev': 'frame', 'pts': ms})
             pend_pts = None
     if not hdr_done:

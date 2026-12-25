@@ -121,7 +121,7 @@
 
         { "name": "aboutCard", "rtype": "gpu", "gpu": "card", "x": 1938, "y": 212, "w": 902, "h": 612, "opts": { "title": "Uygulama", "radius": 28, "size": 30, "color": "" } },
         { "name": "themeRow", "rtype": "gpu", "gpu": "row", "x": 1974, "y": 292, "w": 830, "h": 96, "opts": { "label": "Koyu tema", "sub": "", "icon": "BRIGHTNESS", "control": "toggle", "on": false, "divider": true } },
-        { "name": "abtTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 420, "w": 830, "h": 170, "opts": { "text": "SY IPTV\nSurum 0.1.9\nXtream Codes (m3u_plus) aboneligi\nCanli TV - BMW iDrive 8", "size": 26, "font": "label", "align": "left", "color": "text", "wrap": true, "spacing": 0 } },
+        { "name": "abtTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 420, "w": 830, "h": 170, "opts": { "text": "SY IPTV\nSurum 0.1.10\nXtream Codes (m3u_plus) aboneligi\nCanli TV - BMW iDrive 8", "size": 26, "font": "label", "align": "left", "color": "text", "wrap": true, "spacing": 0 } },
         { "name": "diagTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 575, "w": 830, "h": 215, "opts": { "text": "", "size": 17, "font": "label", "align": "left", "color": "dim", "wrap": true, "spacing": 0 } }
       ]
     }

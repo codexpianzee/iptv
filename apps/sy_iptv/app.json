@@ -2,12 +2,12 @@
   "id": "sy_iptv",
   "title": "SY IPTV",
   "description": "SY IPTV - iDrive 8 ekraninizda canli televizyon: M3U aboneliginizi girin, kanallarinizi gruplar ve arama ile bulun, favorilerinizi kaydedin, zap yapin. Park halindeyken veya deneysel olarak suruste de oynatir.",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "vendor": "custom",
   "loggingId": "SIPT",
   "iconGlyph": "tv",
   "mguHmi": ["ID8"],
-  "requires": { "sy-iptv-d": "0.1.7" },
+  "requires": { "sy-iptv-d": "0.1.8" },
   "screens": [
     {
       "name": "MAIN",

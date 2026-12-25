@@ -227,27 +227,34 @@ class Recorder {
         const family = opts.font || 'label';
         const f = fonts.get(family, size * this.textScale);
         if (!f) return 0;
-        const s = String(str), sc = size / f.size, sp = opts.spacing || 0;
-        const w = fonts.measure(f, s) * sc + sp * Math.max(0, s.length - 1);
+        const s = String(str), sp = opts.spacing || 0;
+        const fb = fonts.get('mont', size * this.textScale);      // the Turkish glyphs the family lacks
+        let w = 0;
+        for (const ch of s) w += fonts.advance(f, fb, ch.codePointAt(0), size);
+        w += sp * Math.max(0, s.length - 1);
         let pen = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
-        let cnt = 0;
-        const head = this.n;
-        this._grow(4 + s.length * 8);
-        const fl = this.f, u = this.u;
-        let i = head + 4;
+        // glyphs from two atlases (family + mont fallback) go out as one GLYPHS op per atlas
+        const runs = [];
         for (const ch of s) {
-            const g = f.glyphs[ch.codePointAt(0)] || f.glyphs[63];
+            const p = fonts.pick(f, fb, ch.codePointAt(0), size);
+            const ff = p[0], g = p[1], sc = p[2];
             if (!g) continue;
             const gx = g[0], gy = g[1], gw = g[2], gh = g[3];
             if (gw && gh) {
-                fl[i++] = pen + g[4] * sc; fl[i++] = y + g[5] * sc; fl[i++] = gw * sc; fl[i++] = gh * sc;
-                fl[i++] = gx; fl[i++] = gy; fl[i++] = gx + gw; fl[i++] = gy + gh;
-                cnt++;
+                let run = null;
+                for (const r of runs) if (r.f === ff) { run = r; break; }
+                if (!run) { run = { f: ff, family: ff === f ? family : 'mont', quads: [] }; runs.push(run); }
+                run.quads.push(pen + g[4] * sc, y + g[5] * sc, gw * sc, gh * sc, gx, gy, gx + gw, gy + gh);
             }
             pen += g[6] * sc + sp;
         }
-        if (cnt) {
-            const aid = atlasId(f, family); this.atlases.add(aid);
+        for (const run of runs) {
+            const head = this.n, cnt = run.quads.length / 8;
+            this._grow(4 + run.quads.length);
+            const fl = this.f, u = this.u;
+            let i = head + 4;
+            for (let k = 0; k < run.quads.length; k++) fl[i++] = run.quads[k];
+            const aid = atlasId(run.f, run.family); this.atlases.add(aid);
             u[head] = OP.GLYPHS; u[head + 1] = aid; u[head + 2] = pack(c); u[head + 3] = cnt;
             this.n = i;
         }
@@ -255,8 +262,11 @@ class Recorder {
     }
     textWidth(str, size, opts) {
         const f = fonts.get((opts && opts.font) || 'label', size * this.textScale);
-        const s = String(str);
-        return f ? fonts.measure(f, s) * (size / f.size) + ((opts && opts.spacing) || 0) * Math.max(0, s.length - 1) : 0;
+        if (!f) return 0;
+        const s = String(str), fb = fonts.get('mont', size * this.textScale);
+        let w = 0;
+        for (const ch of s) w += fonts.advance(f, fb, ch.codePointAt(0), size);
+        return w + (((opts && opts.spacing) || 0) * Math.max(0, s.length - 1));
     }
 
     /** Picture (makeImage) stretched over x, y, w, h; corner radius r (0 = square). Renderer protocol 3. */

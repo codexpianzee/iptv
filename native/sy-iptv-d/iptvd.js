@@ -302,7 +302,8 @@ function spawnLine(name, cmd, args, onLine, onExit, ids) {
     if (onExit) p.on('exit', (c, s) => onExit(s || c));
     return p;
 }
-function clock(ms) { if (live.ytdec) { try { live.ytdec.stdin.write('clock ' + ms + ' ' + process.hrtime()[0] * 1000 + '\n'); } catch (e) {} } }
+function monoMs() { const t = process.hrtime(); return Math.floor(t[0] * 1000 + t[1] / 1e6); }
+function clock(ms) { if (live.ytdec) { try { live.ytdec.stdin.write('clock ' + Math.floor(ms) + ' ' + monoMs() + '\n'); } catch (e) {} } }
 function statusObj() {
     return { ev: 'status', state: live.state, chan: live.chan, frames: live.frames,
         w: live.w, h: live.h, audio: live.audio, groups: chans ? Object.keys(chans.channels).length : 0 };
@@ -312,14 +313,18 @@ function cmdPlay(a, reply) {
     const c = chans.channels.filter((x) => x.id === String(a.id))[0];
     if (!c) return reply({ ev: 'error', err: 'kanal yok: ' + a.id });
     killLive();
-    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting';
+    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting'; live.clockBase = null;
     live.list = chans.channels.filter((x) => x.group === c.group);
     log('play: ' + c.name + ' (' + c.url.slice(-24) + ')');
     live.fetch = spawnLine('fetch', PY3, ['-I', FETCH, 'play', c.url, '--dir', CACHE, '--reconnect'],
         (m) => {
             if (m.ev === 'pids' && !live.alsa && m.audio) startAudio(m.audio_kind);
             if (m.ev === 'stream') { live.w = m.w; live.h = m.h; startVideo(); }
-            if (m.ev === 'frame') { live.frames = m.pts; clock(m.pts); replyAll(statusObj()); }
+            if (m.ev === 'frame') {
+                live.frames = m.pts;
+                if (!live.clockBase || m.pts < live.clockBase.pts) live.clockBase = { pts: m.pts, mono: monoMs() };
+                replyAll(statusObj());
+            }
             if (m.ev === 'reconnect') log('fetch reconnect');
             if (m.ev === 'end') { live.state = 'ended'; replyAll(statusObj()); }
         },
@@ -327,15 +332,34 @@ function cmdPlay(a, reply) {
         netIds());
     reply({ ev: 'ok', chan: c });
 }
+let clockTimer = null;
 function startVideo() {
     if (live.ytdec) return;
     live.state = 'playing';
     try { live.ytdec = cp.spawn(YTDEC, ['--dir', CACHE, '--rect', RECT], { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch (e) { return log('ytdec spawn: ' + e.message); }
     live.ytdec.stdin.on('error', () => {});
+    // its JSON events on stdout (ready / stats / eof / error) MUST be read: an unread pipe fills and ytdec blocks
+    readline.createInterface({ input: live.ytdec.stdout }).on('line', (l) => {
+        try {
+            const m = JSON.parse(l);
+            if (m.ev === 'error') log('ytdec error: ' + m.msg);
+            else if (m.ev === 'ready') log('ytdec ready: ' + (m.w || '?') + 'x' + (m.h || '?'));
+            else if (m.ev === 'eof') log('ytdec eof');
+        } catch (e) { /* not json */ }
+    });
     readline.createInterface({ input: live.ytdec.stderr }).on('line', (l) => log('ytdec: ' + l.slice(0, 300)));
     live.ytdec.on('exit', (c) => { log('ytdec exit ' + c); live.ytdec = null; });
+    if (!clockTimer) clockTimer = setInterval(clockTick, 250);
     log('ytdec on ' + RECT);
+}
+function clockTick() {     // RideTube: clock <mediaMs> <monoMs> every 250 ms - the fetcher's pts is only the anchor
+    if (live.state !== 'playing' || !live.ytdec || !live.frames) return;
+    const mono = monoMs();
+    if (!live.clockBase) live.clockBase = { pts: live.frames, mono: mono };
+    const cb = live.clockBase;
+    const el = Math.min(cb.pts + (mono - cb.mono), live.frames + 800);
+    clock(el);
 }
 function startAudio(kind) {
     if (live.alsa) return;

@@ -434,23 +434,30 @@ class Canvas {
         const f = fonts.get(opts.font || 'label', size);
         if (!f) return 0;
         c = rgba(c);
-        const scale = size / f.size;
-        const s = String(str);
-        const w = fonts.measure(f, s) * scale + (opts.spacing || 0) * Math.max(0, s.length - 1);
+        const s = String(str), sp = opts.spacing || 0;
+        const fb = fonts.get('mont', size);          // the Turkish glyphs the family lacks (ğ ı İ ş ...)
+        let w = 0;
+        for (const ch of s) w += fonts.advance(f, fb, ch.codePointAt(0), size);
+        w += sp * Math.max(0, s.length - 1);
         let pen = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
         for (const ch of s) {
-            const g = f.glyphs[ch.codePointAt(0)] || f.glyphs[63];
+            const p = fonts.pick(f, fb, ch.codePointAt(0), size);
+            const ff = p[0], g = p[1], sc = p[2];
             if (!g) continue;
             const [gx, gy, gw, gh, ox, oy, adv] = g;
-            if (gw && gh) this._blit(f, gx, gy, gw, gh, pen + ox * scale, y + oy * scale, scale, c);
-            pen += adv * scale + (opts.spacing || 0);
+            if (gw && gh) this._blit(ff, gx, gy, gw, gh, pen + ox * sc, y + oy * sc, sc, c);
+            pen += adv * sc + sp;
         }
         return w;
     }
 
     textWidth(str, size, opts) {
         const f = fonts.get((opts && opts.font) || 'label', size);
-        return f ? fonts.measure(f, String(str)) * (size / f.size) + ((opts && opts.spacing) || 0) * Math.max(0, String(str).length - 1) : 0;
+        if (!f) return 0;
+        const s = String(str), fb = fonts.get('mont', size);
+        let w = 0;
+        for (const ch of s) w += fonts.advance(f, fb, ch.codePointAt(0), size);
+        return w + (((opts && opts.spacing) || 0) * Math.max(0, s.length - 1));
     }
 
     /** Blit an alpha glyph from the atlas, scaled (bilinear) and tinted. */
