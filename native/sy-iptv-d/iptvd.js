@@ -392,6 +392,10 @@ function cmdDiag(a, reply) {
     try { info.internetUids = String(fs.readFileSync(path.join(STATE, 'internet-uids'), 'utf8')).trim(); } catch (e) { info.internetUids = 'yok'; }
     info.uplink = fs.existsSync('/var/opt/mgu-uplink/current') ? 'var' : 'yok';
     try { info.lease = JSON.parse(fs.readFileSync('/run/mgu-uplink/lease.json', 'utf8')); } catch (e) { info.lease = 'yok (' + e.code + ')'; }
+    try {
+        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-12)
+            .map((l) => l.replace(/^\S+\s+/, '').slice(0, 150));      // the last log lines (play, ytdec, fetch, ytalsa)
+    } catch (e) { info.log = ['yok']; }
     let done = false;
     const finish = (probe) => { if (done) return; done = true; reply({ ev: 'diag', info: info, probe: probe }); };
     let p;

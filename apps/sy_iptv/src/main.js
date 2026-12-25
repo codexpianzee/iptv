@@ -128,12 +128,11 @@ function onSvcEvent(m) {
 function diagText() {
     if (!diag) return '';
     const i = diag.info || {}, p = diag.probe || {}, L = [];
-    L.push('uid=' + (i.uid == null ? '-' : i.uid) + ' dropin=' + (i.dropin || '-') + ' internetUids=' + (i.internetUids || '-') + ' uplink=' + (i.uplink || '-'));
     const l = i.lease;
-    if (l && typeof l === 'object') L.push('lease: ip=' + (l.ip || '-') + ' if=' + (l.interface || '-') + ' router=' + (l.router || '-') + ' dns=' + (l.dns || []).join(',') + ' src=' + (l.dnsSource || '-'));
-    else L.push('lease: ' + l);
-    L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-'));
-    L.push('tcpDNS=' + (p.tcp_dns || '-') + ' udp1111=' + (p.udp_1111 || '-') + ' tcp1111=' + (p.tcp_1111 || '-') + (p.err ? ' err=' + p.err : ''));
+    L.push('uid=' + (i.uid == null ? '-' : i.uid) + ' dropin=' + (i.dropin || '-') + ' uplink=' + (i.uplink || '-') +
+        (l && typeof l === 'object' ? ' lease=' + (l.ip || '-') + ' dns=' + (l.dns || []).join(',') : ' lease=' + l));
+    L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-') + ' tcp1111=' + (p.tcp_1111 || '-'));
+    if (i.log && i.log.length) L.push('LOG:\n' + i.log.slice(-8).join('\n'));
     return L.join('\n');
 }
 
