@@ -79,8 +79,8 @@ cat > "$OUT/catalog.json" <<EOF
     {
       "id": "sy-iptv-d",
       "kind": "tool",
-      "title": "SY IPTV service (iDrive 8)",
-      "description": "SY IPTV's service: fetches the live stream, demuxes to H.264 and MP2/AAC",
+      "title": "SY IPTV arka plan servisi (otomatik)",
+      "description": "SY IPTV'nin arka plan servisi - uygulamayla otomatik kurulur ve guncellenir, elle dokunmaya gerek yok.",
       "version": "$SVC_VER",
       "artifact": {
         "name": "sy-iptv-d@$SVC_VER.tgz",
