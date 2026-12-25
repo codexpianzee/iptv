@@ -41,7 +41,7 @@ const STATE = path.join(BASE, 'state');
 const CH_FILE = path.join(STATE, 'channels.json');
 const CTL = path.join(RUN, 'ctl.sock');
 const VIDEO_OUT = process.env.IPTV_VIDEO || '/dev/shm/mgu-video-ridetube';   // fixed in the ytdec binary
-const RECT = process.env.IPTV_RECT || '1280x720';
+const RECT = process.env.IPTV_RECT || '1358x764';    // 16:9 as tall as the iDrive 8 app area (RideTube's rect)
 const LOG = path.join(BASE, 'log');
 
 /* Node 8 has no mkdirSync(..., {recursive:true}): the option is ignored and an
@@ -332,7 +332,7 @@ function cmdPlay(a, reply) {
         netIds());
     reply({ ev: 'ok', chan: c });
 }
-let clockTimer = null;
+let clockTimer = null, lastStatsAt = 0;
 function startVideo() {
     if (live.ytdec) return;
     live.state = 'playing';
@@ -344,13 +344,20 @@ function startVideo() {
         try {
             const m = JSON.parse(l);
             if (m.ev === 'error') log('ytdec error: ' + m.msg);
-            else if (m.ev === 'ready') log('ytdec ready: ' + (m.w || '?') + 'x' + (m.h || '?'));
+            else if (m.ev === 'ready') log('ytdec ready: ' + (m.w || '?') + 'x' + (m.h || '?') + ' fps=' + (m.fps || '?'));
             else if (m.ev === 'eof') log('ytdec eof');
+            else if (m.ev === 'stats') {
+                const now = Date.now();
+                if (now - lastStatsAt > 1500) {
+                    lastStatsAt = now;
+                    log('ytdec stats: fps=' + (m.fps || 0) + ' dec=' + (m.decoded || 0) + ' shown=' + (m.shown || 0) + ' drop=' + (m.dropped || 0) + ' late=' + (m.late_ms || 0) + ' pos=' + (m.pos_ms || 0));
+                }
+            }
         } catch (e) { /* not json */ }
     });
     readline.createInterface({ input: live.ytdec.stderr }).on('line', (l) => log('ytdec: ' + l.slice(0, 300)));
     live.ytdec.on('exit', (c) => { log('ytdec exit ' + c); live.ytdec = null; });
-    if (!clockTimer) clockTimer = setInterval(clockTick, 250);
+    if (!clockTimer) clockTimer = setInterval(clockTick, 100);   // RideTube's silentTick: 100 ms
     log('ytdec on ' + RECT);
 }
 function clockTick() {     // RideTube: clock <mediaMs> <monoMs> every 250 ms - the fetcher's pts is only the anchor

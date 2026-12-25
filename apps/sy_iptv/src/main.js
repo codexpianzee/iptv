@@ -188,7 +188,7 @@ function render() {
         screens.set('prevBadge', { hidden: !(fc && playing && String(fc.id) === String(playing.id)) });
     } else if (pg === 'oynatici') {
         screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
-        screens.set('nowHero', { text: playing ? fit(playing.name, 14) : '--' });
+        screens.set('nowHero', { text: playing ? fit(playing.name, 30) : '--' });
         screens.set('stateTxt', { text: stateText() });
         const liveV = playState === 'playing' && !!videoIno;      // the video 1 file is registered and playing
         screens.set('videoEl', { show: liveV, text: '' });

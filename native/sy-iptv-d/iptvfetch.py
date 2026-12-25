@@ -231,17 +231,22 @@ class Source(object):
 
 
 def packets(src):
-    """(pid, payload, pusi) per 188-byte packet, re-syncing when sync is lost."""
+    """(pid, payload, pusi) per 188-byte packet, re-syncing when sync is lost.
+    Index-based: buf[PKT:] per packet copied the whole buffer every time (O(n^2))."""
     buf = b''
     while True:
-        while len(buf) >= PKT and buf[0] == SYNC:
-            pkt, buf = buf[:PKT], buf[PKT:]
-            pusi = (pkt[1] & 0x40) != 0
-            pid = ((pkt[1] & 0x1F) << 8) | pkt[2]
-            off = 4 + (1 + pkt[4] if (pkt[3] & 0x20) else 0)
-            payload = pkt[off:]
+        n = len(buf)
+        i = 0
+        while i + PKT <= n and buf[i] == SYNC:
+            b1 = buf[i + 1]
+            pusi = (b1 & 0x40) != 0
+            pid = ((b1 & 0x1F) << 8) | buf[i + 2]
+            off = i + 4 + (1 + buf[i + 4] if (buf[i + 3] & 0x20) else 0)
+            payload = buf[off:i + PKT]
             if payload:
                 yield (pid, payload, pusi)
+            i += PKT
+        buf = buf[i:]
         try:
             buf += src.read(PKT * 512)
         except Exception as e:
@@ -330,28 +335,25 @@ class _AuScan(object):
         i = self.i
         # do not look at the last 3 bytes: a start code may still be arriving
         end = n - 3
+        # bytes.find: C speed - a byte-by-byte Python loop over 1 MB/s of ES was the bottleneck
         while i < end:
-            if buf[i] == 0 and buf[i + 1] == 0 and buf[i + 2] == 1:
-                sc = 3
-            elif buf[i] == 0 and buf[i + 1] == 0 and buf[i + 2] == 0 and i + 3 < n and buf[i + 3] == 1:
-                sc = 4
-            else:
-                i += 1
-                continue
-            if i + sc >= n:
+            j = buf.find(b'\x00\x00\x01', i, end + 3)
+            if j < 0:
+                i = end
                 break
-            t = buf[i + sc] & 0x1F
-            j = i + sc
+            if j + 3 >= n:
+                break
+            t = buf[j + 3] & 0x1F
             if 1 <= t <= 5:
-                fmb = (buf[j + 1] & 0x80) != 0 if j + 2 < n else True
+                fmb = (buf[j + 4] & 0x80) != 0 if j + 5 < n else True
                 if not self.vcl or fmb:
-                    out.append((i, t == 5))
+                    out.append((j, t == 5))
                 self.vcl = True
             else:
                 if self.vcl:
-                    out.append((i, False))
+                    out.append((j, False))
                     self.vcl = False
-            i = j + 1
+            i = j + 4
         self.i = i if i < end else max(0, n - 3)
         return out
 

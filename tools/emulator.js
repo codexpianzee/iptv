@@ -49,7 +49,6 @@ set('kanallar', 'prevMeta', { text: 'TR Ulusal - Kanal 1' });
 
 /* 2. Oynatici: TRT 1 playing, the zap list of its group */
 set('oynatici', 'statusChip', { text: 'CANLI', color: 'ok' });
-set('oynatici', 'subTxt', { text: 'TRT 1' });
 set('oynatici', 'nowHero', { text: 'TRT 1' });
 set('oynatici', 'stateTxt', { text: 'Oynuyor - ses ve goruntu ilk saniyede acilir' });
 set('oynatici', 'zapList', { items: chans, sel: 0 });
