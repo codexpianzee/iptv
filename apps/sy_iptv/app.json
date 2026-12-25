@@ -7,7 +7,7 @@
   "loggingId": "SIPT",
   "iconGlyph": "tv",
   "mguHmi": ["ID8"],
-  "requires": { "sy-iptv-d": "0.1.6" },
+  "requires": { "sy-iptv-d": "0.1.7" },
   "screens": [
     {
       "name": "MAIN",

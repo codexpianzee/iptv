@@ -113,7 +113,7 @@ function takenIds(cfg, procs) {
 }
 function writeIfChanged(file, text) {
     try { if (fs.readFileSync(file, 'utf8') === text) return; } catch (e) { /* not there yet */ }
-    fs.writeFileSync(file + '.tmp', text, 0o644);
+    fs.writeFileSync(file + '.tmp', text, { mode: 0o644 });   // Node 8: options object (a bare numeric mode throws TypeError)
     fs.renameSync(file + '.tmp', file);
 }
 function pickFetchUid() {
@@ -132,8 +132,8 @@ function pickFetchUid() {
         log('internet uid: none: ' + (cfg ? 'no free uid below ' + MAX_UID : "MainApp's config/base.json cannot be read"));
         return null;
     }
-    try { writeIfChanged(path.join(STATE, 'uids.json'), JSON.stringify({ fetch: uid }) + '\n'); } catch (e) {}
-    try { writeIfChanged(path.join(STATE, 'internet-uids'), uid + '\n'); } catch (e) {}
+    try { writeIfChanged(path.join(STATE, 'uids.json'), JSON.stringify({ fetch: uid }) + '\n'); } catch (e) { log('internet uid: uids.json: ' + e.message); }
+    try { writeIfChanged(path.join(STATE, 'internet-uids'), uid + '\n'); } catch (e) { log('internet uid: internet-uids: ' + e.message); }
     const uplink = '/var/opt/mgu-uplink';
     if (fs.existsSync(path.join(uplink, 'current')) || fs.existsSync(path.join(uplink, 'uids.d'))) {
         try { mkdirp(path.join(uplink, 'uids.d')); writeIfChanged(path.join(uplink, 'uids.d', SELF), uid + '\n'); } catch (e) { log('internet uid: uplink drop-in: ' + e.message); }
