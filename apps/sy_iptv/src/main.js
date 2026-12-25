@@ -83,6 +83,8 @@ let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
 let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
 let darkTheme = false;                     // data/theme.json: { "dark": true } -> the dark kit theme
 let diag = null, diagAsked = 0;            // the service's read-only diagnostic report (Ayarlar page)
+const QUALITY_NAMES = ['Tam ekran', 'Yuksek', 'Orta', 'Dusuk'];   // the service's picture modes (0..3)
+let quality = 0;
 /* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
 const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
 let gpuClient = null, videoIno = null;
@@ -118,6 +120,9 @@ function onSvcEvent(m) {
         playState = m.state || 'idle';
         if (m.chan) playing = m.chan;
         else if (m.state === 'idle') playing = null;
+        if (typeof m.quality === 'number') quality = m.quality;
+    } else if (m.ev === 'quality') {
+        if (typeof m.index === 'number') quality = m.index;
     } else if (m.ev === 'error') {
         loggingIn = false;
         lastErr = String(m.err || '');
@@ -135,7 +140,7 @@ function diagText() {
     L.push('uid=' + (i.uid == null ? '-' : i.uid) + ' dropin=' + (i.dropin || '-') + ' uplink=' + (i.uplink || '-') +
         (l && typeof l === 'object' ? ' lease=' + (l.ip || '-') + ' dns=' + (l.dns || []).join(',') : ' lease=' + l));
     L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-') + ' tcp1111=' + (p.tcp_1111 || '-'));
-    if (i.log && i.log.length) L.push('LOG:\n' + i.log.slice(-8).join('\n'));
+    if (i.log && i.log.length) L.push('LOG:\n' + i.log.slice(-6).join('\n'));
     return L.join('\n');
 }
 
@@ -209,6 +214,7 @@ function render() {
             : chanCount ? 'Hazir - Kanallar sayfasindan izlemeye baslayin'
             : 'Baglanmak icin BAGLAN butonuna basin' });
         screens.set('themeRow', { on: darkTheme });
+        screens.set('kaliteRow', { text: QUALITY_NAMES[quality] || '-' });
         screens.set('diagTxt', { text: diagText() });
         if (svc.connected && Date.now() - diagAsked > 15000) { diagAsked = Date.now(); svcSend({ cmd: 'diag' }); }
     }
@@ -265,6 +271,12 @@ function onChange(name, o) {
     }
 }
 function onEvent(e) {
+    if (e === 'quality') {                                        // Goruntu kalitesi row: next picture mode
+        quality = (quality + 1) % QUALITY_NAMES.length;
+        svcSend({ cmd: 'quality', index: quality });
+        render();
+        return;
+    }
     if (e === 'login') {
         lastErr = '';
         loggingIn = false;
