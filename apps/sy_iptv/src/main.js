@@ -83,6 +83,9 @@ let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
 let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
 let darkTheme = false;                     // data/theme.json: { "dark": true } -> the dark kit theme
 let diag = null, diagAsked = 0;            // the service's read-only diagnostic report (Ayarlar page)
+/* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
+const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
+let gpuClient = null, videoIno = null;
 let favs = [];
 const listSel = { chanList: -2, zapList: -2, favList: -2, groupsList: -2 };   // a list's last sel: a scroll must not play
 
@@ -154,8 +157,20 @@ function stateText() {
     if (playState === 'ended') return 'Yayin kesildi - tekrar deneyin';
     return 'Durduruldu';
 }
+/* RideTube's video sync: while the player page shows and the stream plays, the renderer gets the frame file
+ * (inode-tracked: a new file after a ytdec restart is named to it again); stopped or off the page: dropped. */
+function syncVideo() {
+    if (!gpuClient) return;
+    const want = playState === 'playing' && screens && screens.st && screens.st.name === 'oynatici';
+    let cur = null;
+    if (want) { try { const st = fs.statSync(VIDEO_PATH); if (st.isFile()) cur = st.ino; } catch (e) { cur = null; } }
+    if (!cur || cur !== videoIno) gpuClient.video(1, null);
+    if (cur) gpuClient.video(1, VIDEO_PATH);
+    videoIno = cur;
+}
 function render() {
     if (!screens || !screens.st) return;
+    syncVideo();
     const pg = screens.st.name, chip = chipNow();
     screens.set('statusChip', { text: chip.text, color: chip.color, hidden: !chip.text });
     if (pg === 'kanallar') {
@@ -175,6 +190,9 @@ function render() {
         screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
         screens.set('nowHero', { text: playing ? fit(playing.name, 14) : '--' });
         screens.set('stateTxt', { text: stateText() });
+        const liveV = playState === 'playing' && !!videoIno;      // the video 1 file is registered and playing
+        screens.set('videoEl', { show: liveV, text: '' });
+        screens.set('videoIcon', { hidden: liveV });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
     } else if (pg === 'favoriler') {
@@ -284,6 +302,7 @@ function startScreens(rhmiApp, hosts) {
     const { ScreenApp } = runtime('screenapp.js');
     const rlog = { info: log, warn: log, error: log };
     const gpu = new RenderClient('sy_iptv', rlog);
+    gpuClient = gpu;
     screens = new ScreenApp(gpu, design, { view: 'id8', log: rlog });
     // the saved theme (data/theme.json: { "dark": true })
     try { darkTheme = JSON.parse(fs.readFileSync(path.join(SOURCE, 'data', 'theme.json'), 'utf8')).dark === true; } catch (e) { darkTheme = false; }

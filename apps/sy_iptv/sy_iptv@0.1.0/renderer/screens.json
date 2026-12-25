@@ -55,7 +55,7 @@
         { "name": "statusChip", "rtype": "gpu", "gpu": "pill", "x": 2520, "y": 104, "w": 320, "h": 62, "opts": { "text": "", "color": "dim", "size": 24 } },
 
         { "name": "playerCard", "rtype": "gpu", "gpu": "card", "x": 364, "y": 212, "w": 1560, "h": 612, "opts": { "title": "", "radius": 28, "size": 30, "color": "" } },
-        { "name": "videoBox", "rtype": "gpu", "gpu": "rect", "x": 388, "y": 256, "w": 860, "h": 484, "opts": { "color": "media", "radius": 20 } },
+        { "name": "videoEl", "rtype": "gpu", "gpu": "video", "x": 388, "y": 256, "w": 860, "h": 484, "opts": { "stream": 1, "show": false, "text": "", "radius": 20, "aspect": 1.778, "parts": 0 } },
         { "name": "videoIcon", "rtype": "gpu", "gpu": "icon", "x": 768, "y": 448, "w": 100, "h": 100, "opts": { "icon": "PLAY", "color": "#ffffff" } },
         { "name": "nowLabel", "rtype": "gpu", "gpu": "text", "x": 1284, "y": 252, "w": 600, "h": 34, "opts": { "text": "SIMDI OYNIYOR", "size": 22, "font": "bold", "align": "left", "color": "accent", "wrap": false, "spacing": 2 } },
         { "name": "nowHero", "rtype": "gpu", "gpu": "text", "x": 1284, "y": 288, "w": 610, "h": 100, "opts": { "text": "--", "size": 62, "font": "bold", "align": "left", "color": "text", "wrap": false, "spacing": 0 } },
@@ -121,7 +121,7 @@
 
         { "name": "aboutCard", "rtype": "gpu", "gpu": "card", "x": 1938, "y": 212, "w": 902, "h": 612, "opts": { "title": "Uygulama", "radius": 28, "size": 30, "color": "" } },
         { "name": "themeRow", "rtype": "gpu", "gpu": "row", "x": 1974, "y": 292, "w": 830, "h": 96, "opts": { "label": "Koyu tema", "sub": "", "icon": "BRIGHTNESS", "control": "toggle", "on": false, "divider": true } },
-        { "name": "abtTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 420, "w": 830, "h": 135, "opts": { "text": "SY IPTV\nSurum 0.1.11\nXtream Codes (m3u_plus) aboneligi\nCanli TV - BMW iDrive 8", "size": 24, "font": "label", "align": "left", "color": "text", "wrap": true, "spacing": 0 } },
+        { "name": "abtTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 420, "w": 830, "h": 135, "opts": { "text": "SY IPTV\nSurum 0.1.12\nXtream Codes (m3u_plus) aboneligi\nCanli TV - BMW iDrive 8", "size": 24, "font": "label", "align": "left", "color": "text", "wrap": true, "spacing": 0 } },
         { "name": "diagTxt", "rtype": "gpu", "gpu": "text", "x": 1974, "y": 560, "w": 830, "h": 235, "opts": { "text": "", "size": 15, "font": "label", "align": "left", "color": "dim", "wrap": true, "spacing": 0 } }
       ]
     }

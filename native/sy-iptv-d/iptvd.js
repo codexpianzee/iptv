@@ -40,7 +40,7 @@ const CACHE = path.join(BASE, 'cache', 'live');
 const STATE = path.join(BASE, 'state');
 const CH_FILE = path.join(STATE, 'channels.json');
 const CTL = path.join(RUN, 'ctl.sock');
-const VIDEO_OUT = process.env.IPTV_VIDEO || '/dev/shm/mgu-video-iptv';
+const VIDEO_OUT = process.env.IPTV_VIDEO || '/dev/shm/mgu-video-ridetube';   // fixed in the ytdec binary
 const RECT = process.env.IPTV_RECT || '1280x720';
 const LOG = path.join(BASE, 'log');
 
