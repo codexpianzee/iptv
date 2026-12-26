@@ -85,6 +85,7 @@ let darkTheme = false;                     // data/theme.json: { "dark": true } 
 let diag = null, diagAsked = 0;            // the service's read-only diagnostic report (Ayarlar page)
 const QUALITY_NAMES = ['Tam ekran', 'Yuksek', 'Orta', 'Dusuk'];   // the service's picture modes (0..3)
 let quality = 0;
+let ytStats = null;                        // ytdec's stats line (fps / decoded / shown / dropped / late / cpu / pos)
 /* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
 const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
 let gpuClient = null, videoIno = null;
@@ -121,6 +122,7 @@ function onSvcEvent(m) {
         if (m.chan) playing = m.chan;
         else if (m.state === 'idle') playing = null;
         if (typeof m.quality === 'number') quality = m.quality;
+        if ('st' in m) ytStats = m.st || null;
     } else if (m.ev === 'quality') {
         if (typeof m.index === 'number') quality = m.index;
     } else if (m.ev === 'error') {
@@ -198,6 +200,9 @@ function render() {
         const liveV = playState === 'playing' && !!videoIno;      // the video 1 file is registered and playing
         screens.set('videoEl', { show: liveV, text: '' });
         screens.set('videoIcon', { hidden: liveV });
+        screens.set('statsTxt', { text: ytStats
+            ? ('fps ' + (ytStats.fps || 0).toFixed(1) + '  dec ' + ytStats.dec + '  shown ' + ytStats.shown + '  drop ' + ytStats.drop + '  late ' + ytStats.late + '  cpu ' + ytStats.cpu + '%')
+            : '' });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
     } else if (pg === 'favoriler') {

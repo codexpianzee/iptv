@@ -304,6 +304,7 @@ function killLive() {
         if (live[k]) { try { live[k].kill('SIGTERM'); } catch (e) {} live[k] = null; }
     }
     live.state = 'idle';
+    live.st = null;
     try { fs.unlinkSync(VIDEO_OUT); } catch (e) {}
     try { for (const f of ['video.h264', 'index.bin', 'audio.es']) fs.unlinkSync(path.join(CACHE, f)); } catch (e) {}
 }
@@ -321,14 +322,14 @@ function monoMs() { const t = process.hrtime(); return Math.floor(t[0] * 1000 + 
 function clock(ms) { if (live.ytdec) { try { live.ytdec.stdin.write('clock ' + Math.floor(ms) + ' ' + monoMs() + '\n'); } catch (e) {} } }
 function statusObj() {
     return { ev: 'status', state: live.state, chan: live.chan, frames: live.frames,
-        w: live.w, h: live.h, audio: live.audio, quality: quality, groups: chans ? Object.keys(chans.channels).length : 0 };
+        w: live.w, h: live.h, audio: live.audio, quality: quality, st: live.st || null, groups: chans ? Object.keys(chans.channels).length : 0 };
 }
 function cmdPlay(a, reply) {
     if (!chans) return reply({ ev: 'error', err: 'giris yok' });
     const c = chans.channels.filter((x) => x.id === String(a.id))[0];
     if (!c) return reply({ ev: 'error', err: 'kanal yok: ' + a.id });
     killLive();
-    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting'; live.clockBase = null;
+    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting'; live.clockBase = null; live.st = null;
     fetchT0 = Date.now(); lastFetchLog = 0;
     live.list = chans.channels.filter((x) => x.group === c.group);
     log('play: ' + c.name + ' (' + c.url.slice(-24) + ')');
@@ -370,10 +371,11 @@ function startVideo() {
             else if (m.ev === 'ready') log('ytdec ready: ' + (m.w || '?') + 'x' + (m.h || '?') + ' fps=' + (m.fps || '?'));
             else if (m.ev === 'eof') log('ytdec eof');
             else if (m.ev === 'stats') {
+                live.st = { fps: m.fps || 0, dec: m.decoded || 0, shown: m.shown || 0, drop: m.dropped || 0, late: m.late_ms || 0, cpu: m.cpu_pct || 0, pos: m.pos_ms || 0 };
                 const now = Date.now();
                 if (now - lastStatsAt > 1500) {
                     lastStatsAt = now;
-                    log('ytdec stats: fps=' + (m.fps || 0) + ' dec=' + (m.decoded || 0) + ' shown=' + (m.shown || 0) + ' drop=' + (m.dropped || 0) + ' late=' + (m.late_ms || 0) + ' pos=' + (m.pos_ms || 0));
+                    log('ytdec stats: fps=' + (m.fps || 0) + ' dec=' + (m.decoded || 0) + ' shown=' + (m.shown || 0) + ' drop=' + (m.dropped || 0) + ' late=' + (m.late_ms || 0) + ' cpu=' + (m.cpu_pct || 0) + ' pos=' + (m.pos_ms || 0));
                 }
             }
         } catch (e) { /* not json */ }
