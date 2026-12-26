@@ -368,7 +368,7 @@ function startVideo() {
         try {
             const m = JSON.parse(l);
             if (m.ev === 'error') log('ytdec error: ' + m.msg);
-            else if (m.ev === 'ready') log('ytdec ready: ' + (m.w || '?') + 'x' + (m.h || '?') + ' fps=' + (m.fps || '?'));
+            else if (m.ev === 'ready') log('ytdec ready: out ' + (m.w || '?') + 'x' + (m.h || '?') + ' src ' + (m.src_w || '?') + 'x' + (m.src_h || '?') + ' fps=' + (m.fps || '?'));
             else if (m.ev === 'eof') log('ytdec eof');
             else if (m.ev === 'stats') {
                 live.st = { fps: m.fps || 0, dec: m.decoded || 0, shown: m.shown || 0, drop: m.dropped || 0, late: m.late_ms || 0, cpu: m.cpu_pct || 0, pos: m.pos_ms || 0 };
@@ -424,6 +424,11 @@ function cmdDiag(a, reply) {
     try { info.internetUids = String(fs.readFileSync(path.join(STATE, 'internet-uids'), 'utf8')).trim(); } catch (e) { info.internetUids = 'yok'; }
     info.uplink = fs.existsSync('/var/opt/mgu-uplink/current') ? 'var' : 'yok';
     try { info.lease = JSON.parse(fs.readFileSync('/run/mgu-uplink/lease.json', 'utf8')); } catch (e) { info.lease = 'yok (' + e.code + ')'; }
+    try {
+        const cpu = String(fs.readFileSync('/proc/cpuinfo', 'utf8')).split('\n').filter((l) => /^model name/.test(l))[0] || '';
+        info.hw = 'dri=' + fs.existsSync('/dev/dri/renderD128') + ' mfx=' + fs.existsSync('/usr/lib/libmfxhw64.so') +
+            ' va=' + fs.existsSync('/usr/lib/libva.so.1') + ' ' + cpu.replace(/^[^:]*:\s*/, '').slice(0, 40);
+    } catch (e) { info.hw = 'ERR ' + e.message; }
     try {
         info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-12)
             .map((l) => l.replace(/^\S+\s+/, '').slice(0, 150));      // the last log lines (play, ytdec, fetch, ytalsa)

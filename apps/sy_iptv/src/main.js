@@ -142,6 +142,7 @@ function diagText() {
     L.push('uid=' + (i.uid == null ? '-' : i.uid) + ' dropin=' + (i.dropin || '-') + ' uplink=' + (i.uplink || '-') +
         (l && typeof l === 'object' ? ' lease=' + (l.ip || '-') + ' dns=' + (l.dns || []).join(',') : ' lease=' + l));
     L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-') + ' tcp1111=' + (p.tcp_1111 || '-'));
+    if (i.hw) L.push('hw: ' + i.hw);
     if (i.log && i.log.length) L.push('LOG:\n' + i.log.slice(-6).join('\n'));
     return L.join('\n');
 }
