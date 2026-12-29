@@ -14,7 +14,7 @@ Writes into --dir, all growing while the stream runs (ytdec waits for growing in
 Stdout, one JSON a line:
   {"ev":"pids","video":pid,"audio":pid,"audio_kind":"mp2|aac"}
   {"ev":"stream","w":1920,"h":1080,"fps":25,...} once the SPS is parsed
-  {"ev":"frame","pts":ms} every ~50th access unit (the daemon's clock pacing)
+  {"ev":"frame","pts":ms} every 5th access unit (the daemon's clock pacing)
   {"ev":"reconnect","err":..} {"ev":"end",..} {"ev":"error","err":..}
 
 TS: 188-byte packets; PAT (pid 0) -> PMT -> the first H.264 (stream_type 0x1b) video PID
@@ -459,7 +459,7 @@ def play(url, out_dir, max_s, reconnect):
     pmt_pid = vid = aud = None
     audio_k = None
     base_pts = None
-    pend = b''          # video ES bytes of the AU being assembled
+    pend = bytearray()  # video ES bytes of the AU being assembled (extended in place: a bytes += per TS packet copied the whole AU)
     pend_pts = None
     scan = _AuScan()
     hdr_done = False
@@ -533,7 +533,8 @@ def play(url, out_dir, max_s, reconnect):
                 hdr_done = True
                 emit({'ev': 'stream', 'w': wh[0], 'h': wh[1], 'fps': 25,
                       'audio': audio_k, 'rate': 48000})
-            au, pend = pend[:pos], pend[pos:]
+            au = bytes(pend[:pos])
+            del pend[:pos]
             scan.i = max(0, scan.i - pos)
             ms = int(round((pend_pts - base_pts) / 90.0)) if pend_pts is not None else frames * 40
             vf.write(au)
@@ -544,7 +545,7 @@ def play(url, out_dir, max_s, reconnect):
             frames += 1
             # the reader takes the bytes, then their records, then the count (offset 16)
             os.pwrite(idxf.fileno(), struct.pack('<I', frames), 16)
-            if frames % 25 == 0:
+            if frames % 5 == 0:
                 emit({'ev': 'frame', 'pts': ms})
             pend_pts = None
     if not hdr_done:

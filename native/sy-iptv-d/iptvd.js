@@ -48,6 +48,11 @@ const RECT = process.env.IPTV_RECT || '1358x764';    // 16:9 as tall as the iDri
  *   2 Orta      - 960x540 fit
  *   3 Dusuk     - 640x360 fit  */
 const QUALITIES = [{ rect: '2048x544', fill: true }, { rect: '1358x764', fill: false }, { rect: '960x540', fill: false }, { rect: '640x360', fill: false }];
+/* ytdec only re-reads index.bin every 250 ms once it has caught up with the fetcher (player.cpp). With the clock
+ * tracking the live edge frame by frame it caught up constantly: 250 ms of frames arrive at once, all but the
+ * newest are late and dropped (2-4 fps slideshow). The clock therefore plays BUFFER_MS behind the newest fetched
+ * frame: the records are always there before the frame is due and ytdec paces at the stream's 25 fps. */
+const BUFFER_MS = 800;
 let quality = 0;
 try { const q = JSON.parse(fs.readFileSync(path.join(STATE, 'quality.json'), 'utf8')); if (q && typeof q.index === 'number' && q.index >= 0 && q.index < QUALITIES.length) quality = q.index; } catch (e) { /* default 0 */ }
 function setQuality(i, reply) {
@@ -304,7 +309,7 @@ function killLive() {
         if (live[k]) { try { live[k].kill('SIGTERM'); } catch (e) {} live[k] = null; }
     }
     live.state = 'idle';
-    live.st = null;
+    live.st = null; live.clockBase = null; live.lastPts = null; live.rateBase = null; live.rate = 0;
     try { fs.unlinkSync(VIDEO_OUT); } catch (e) {}
     try { for (const f of ['video.h264', 'index.bin', 'audio.es']) fs.unlinkSync(path.join(CACHE, f)); } catch (e) {}
 }
@@ -322,14 +327,16 @@ function monoMs() { const t = process.hrtime(); return Math.floor(t[0] * 1000 + 
 function clock(ms) { if (live.ytdec) { try { live.ytdec.stdin.write('clock ' + Math.floor(ms) + ' ' + monoMs() + '\n'); } catch (e) {} } }
 function statusObj() {
     return { ev: 'status', state: live.state, chan: live.chan, frames: live.frames,
-        w: live.w, h: live.h, audio: live.audio, quality: quality, st: live.st || null, groups: chans ? Object.keys(chans.channels).length : 0 };
+        w: live.w, h: live.h, audio: live.audio, quality: quality, st: live.st || null, fr: live.rate || 0,
+        groups: chans ? Object.keys(chans.channels).length : 0 };
 }
 function cmdPlay(a, reply) {
     if (!chans) return reply({ ev: 'error', err: 'giris yok' });
     const c = chans.channels.filter((x) => x.id === String(a.id))[0];
     if (!c) return reply({ ev: 'error', err: 'kanal yok: ' + a.id });
     killLive();
-    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting'; live.clockBase = null; live.st = null;
+    live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting';
+    live.clockBase = null; live.lastPts = null; live.rateBase = null; live.rate = 0; live.st = null;
     fetchT0 = Date.now(); lastFetchLog = 0;
     live.list = chans.channels.filter((x) => x.group === c.group);
     log('play: ' + c.name + ' (' + c.url.slice(-24) + ')');
@@ -339,10 +346,21 @@ function cmdPlay(a, reply) {
             if (m.ev === 'stream') { live.w = m.w; live.h = m.h; startVideo(); }
             if (m.ev === 'frame') {
                 live.frames = m.pts;
-                if (!live.clockBase || m.pts < live.clockBase.pts) live.clockBase = { pts: m.pts, mono: monoMs() };
-                if (Date.now() - lastFetchLog > 4000) {
-                    lastFetchLog = Date.now();
-                    log('fetch: pts=' + m.pts + 'ms in ' + ((Date.now() - fetchT0) / 1000).toFixed(1) + 's');   // rate of the demuxer vs wall time
+                const now = Date.now();
+                if (live.lastPts != null && m.pts < live.lastPts - 3000) {   // PTS reset: anchor the clock again
+                    live.clockBase = null; live.rateBase = null;
+                }
+                live.lastPts = m.pts;
+                if (!live.clockBase) live.clockBase = { pts: m.pts - BUFFER_MS, mono: monoMs() };
+                if (!live.rateBase) live.rateBase = { pts: m.pts, t: now };
+                const rdt = now - live.rateBase.t;
+                if (rdt >= 2000) {
+                    live.rate = Math.round(((m.pts - live.rateBase.pts) / rdt) * 100) / 100;   // media s per wall s
+                    live.rateBase = { pts: m.pts, t: now };
+                }
+                if (now - lastFetchLog > 4000) {
+                    lastFetchLog = now;
+                    log('fetch: pts=' + m.pts + 'ms in ' + ((now - fetchT0) / 1000).toFixed(1) + 's (' + (live.rate || 0).toFixed(2) + 'x)');
                 }
                 replyAll(statusObj());
             }
@@ -385,12 +403,10 @@ function startVideo() {
     if (!clockTimer) clockTimer = setInterval(clockTick, 100);   // RideTube's silentTick: 100 ms
     log('ytdec on ' + q.rect + (q.fill ? ' fill' : ''));
 }
-function clockTick() {     // RideTube: clock <mediaMs> <monoMs> every 250 ms - the fetcher's pts is only the anchor
-    if (live.state !== 'playing' || !live.ytdec || !live.frames) return;
-    const mono = monoMs();
-    if (!live.clockBase) live.clockBase = { pts: live.frames, mono: mono };
-    const cb = live.clockBase;
-    const el = Math.min(cb.pts + (mono - cb.mono), live.frames + 800);
+function clockTick() {     // the buffered clock: the anchor is the fetcher's pts minus BUFFER_MS; never past live.frames
+    if (live.state !== 'playing' || !live.ytdec || !live.clockBase) return;
+    const mono = monoMs(), cb = live.clockBase;
+    const el = Math.min(cb.pts + (mono - cb.mono), live.frames + 40);
     clock(el);
 }
 function startAudio(kind) {

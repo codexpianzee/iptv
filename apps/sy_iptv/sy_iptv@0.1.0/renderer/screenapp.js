@@ -231,10 +231,11 @@ class ScreenApp extends EventEmitter {
     /** The touch area (gpu.js claims, design px = logical px of the placement); nothing while closed or paused. */
     _claim() { const l = this._layout(); this.gpu.claim(this.st && !this.paused ? claims(l.st, this.view, l.area) : []); }
 
-    // animated: a frame per tick; static: one a second (the renderer hides an app silent for 3 s - and drops its claims)
+    // animated: a frame per tick; static: a slow keep-alive (the renderer hides an app silent for 3 s - and drops
+    // its claims). 500 ms is 5x less raster work on the unit than 10 Hz while a video plays; set() still draws at once.
     _run() {
         if (this.animate) { const t0 = Date.now(); this.anim = () => this._draw((Date.now() - t0) / 1000); this.gpu.on('tick', this.anim); }
-        else this.keep = setInterval(() => this._draw(), 100);   // 10 Hz: redline flash'i veri gelmese de donsun
+        else this.keep = setInterval(() => this._draw(), 500);
     }
     _stop() {
         if (this.anim) this.gpu.removeListener('tick', this.anim);

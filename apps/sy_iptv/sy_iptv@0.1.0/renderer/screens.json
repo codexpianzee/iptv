@@ -336,8 +336,8 @@
       "bgArea": "app",
       "components": [
         {
-          "name": "videoEl",
           "rtype": "gpu",
+          "name": "videoEl",
           "gpu": "video",
           "x": 0,
           "y": 76,
@@ -353,8 +353,8 @@
           }
         },
         {
-          "name": "sideBg",
           "rtype": "gpu",
+          "name": "sideBg",
           "gpu": "rect",
           "x": 40,
           "y": 92,
@@ -366,8 +366,8 @@
           }
         },
         {
-          "name": "logoBadge",
           "rtype": "gpu",
+          "name": "logoBadge",
           "gpu": "rect",
           "x": 76,
           "y": 124,
@@ -379,8 +379,8 @@
           }
         },
         {
-          "name": "logoIcon",
           "rtype": "gpu",
+          "name": "logoIcon",
           "gpu": "icon",
           "x": 90,
           "y": 138,
@@ -392,8 +392,8 @@
           }
         },
         {
-          "name": "appTitle",
           "rtype": "gpu",
+          "name": "appTitle",
           "gpu": "text",
           "x": 154,
           "y": 134,
@@ -410,8 +410,8 @@
           }
         },
         {
-          "name": "appSub",
           "rtype": "gpu",
+          "name": "appSub",
           "gpu": "text",
           "x": 76,
           "y": 206,
@@ -428,8 +428,8 @@
           }
         },
         {
-          "name": "sideRule",
           "rtype": "gpu",
+          "name": "sideRule",
           "gpu": "rect",
           "x": 76,
           "y": 240,
@@ -441,8 +441,8 @@
           }
         },
         {
-          "name": "oynaticiMenu",
           "rtype": "gpu",
+          "name": "oynaticiMenu",
           "gpu": "navRail",
           "x": 56,
           "y": 256,
@@ -458,8 +458,8 @@
           }
         },
         {
-          "name": "videoIcon",
           "rtype": "gpu",
+          "name": "videoIcon",
           "gpu": "icon",
           "x": 1390,
           "y": 408,
@@ -471,158 +471,183 @@
           }
         },
         {
-          "name": "topBar",
           "rtype": "gpu",
-          "gpu": "rect",
-          "x": 761,
+          "name": "nowCard",
+          "gpu": "card",
+          "x": 2140,
           "y": 76,
-          "w": 1358,
-          "h": 88,
+          "w": 700,
+          "h": 212,
           "opts": {
-            "color": "#0b1016",
-            "radius": 0
+            "title": "Simdi Oynuyor",
+            "radius": 28,
+            "size": 26,
+            "color": ""
           }
         },
         {
-          "name": "nowHero",
           "rtype": "gpu",
+          "name": "nowHero",
           "gpu": "text",
-          "x": 790,
-          "y": 96,
-          "w": 1150,
-          "h": 50,
+          "x": 2168,
+          "y": 140,
+          "w": 644,
+          "h": 44,
           "opts": {
             "text": "--",
-            "size": 36,
+            "size": 32,
             "font": "bold",
             "align": "left",
-            "color": "#ffffff",
+            "color": "text",
             "wrap": false,
             "spacing": 0
           }
         },
         {
-          "name": "bottomBar",
           "rtype": "gpu",
-          "gpu": "rect",
-          "x": 761,
-          "y": 668,
-          "w": 1358,
-          "h": 172,
-          "opts": {
-            "color": "#0b1016",
-            "radius": 0
-          }
-        },
-        {
           "name": "stateTxt",
-          "rtype": "gpu",
           "gpu": "text",
-          "x": 790,
-          "y": 678,
-          "w": 1300,
-          "h": 38,
+          "x": 2168,
+          "y": 186,
+          "w": 644,
+          "h": 28,
           "opts": {
-            "text": "kanal secilmedi",
-            "size": 23,
+            "text": "Kanal secilmedi",
+            "size": 19,
             "font": "label",
             "align": "left",
-            "color": "#c7d0da",
+            "color": "dim",
             "wrap": false,
             "spacing": 0
           }
         },
         {
-          "name": "statsTxt",
           "rtype": "gpu",
+          "name": "statsTxt",
           "gpu": "text",
-          "x": 1400,
-          "y": 680,
-          "w": 690,
-          "h": 36,
+          "x": 2168,
+          "y": 218,
+          "w": 644,
+          "h": 50,
           "opts": {
             "text": "",
-            "size": 17,
+            "size": 15,
             "font": "label",
-            "align": "right",
-            "color": "#8fa3b5",
-            "wrap": false,
+            "align": "left",
+            "color": "dim",
+            "wrap": true,
             "spacing": 0
           }
         },
         {
-          "name": "stopBtn",
           "rtype": "gpu",
+          "name": "statusChip",
+          "gpu": "pill",
+          "x": 2630,
+          "y": 94,
+          "w": 190,
+          "h": 46,
+          "opts": {
+            "text": "",
+            "color": "dim",
+            "size": 18
+          }
+        },
+        {
+          "rtype": "gpu",
+          "name": "stopBtn",
           "gpu": "button",
-          "x": 790,
-          "y": 722,
-          "w": 270,
-          "h": 96,
+          "x": 2140,
+          "y": 300,
+          "w": 338,
+          "h": 80,
           "opts": {
             "text": "DURDUR",
             "icon": "PAUSE",
             "style": "primary",
-            "size": 28,
+            "size": 26,
             "radius": 22,
             "color": "#d93025"
           },
           "onTap": "event:stop"
         },
         {
-          "name": "favBtn",
           "rtype": "gpu",
+          "name": "favBtn",
           "gpu": "button",
-          "x": 1080,
-          "y": 722,
-          "w": 290,
-          "h": 96,
+          "x": 2502,
+          "y": 300,
+          "w": 338,
+          "h": 80,
           "opts": {
             "text": "FAVORI",
             "icon": "FAVORITEADD",
             "style": "primary",
-            "size": 28,
+            "size": 26,
             "radius": 22,
             "color": ""
           },
           "onTap": "event:fav"
         },
         {
-          "name": "statusChip",
           "rtype": "gpu",
-          "gpu": "pill",
-          "x": 2520,
-          "y": 104,
-          "w": 320,
-          "h": 62,
+          "name": "fsBtn",
+          "gpu": "button",
+          "x": 2140,
+          "y": 390,
+          "w": 338,
+          "h": 80,
           "opts": {
-            "text": "",
-            "color": "dim",
-            "size": 24
-          }
+            "text": "TAM EKRAN",
+            "icon": "VIDEOS",
+            "style": "primary",
+            "size": 26,
+            "radius": 22,
+            "color": ""
+          },
+          "onTap": "event:fullscreen"
         },
         {
-          "name": "zapCard",
           "rtype": "gpu",
+          "name": "qualBtn",
+          "gpu": "button",
+          "x": 2502,
+          "y": 390,
+          "w": 338,
+          "h": 80,
+          "opts": {
+            "text": "Kalite: Tam ekran",
+            "icon": "DISPLAY",
+            "style": "secondary",
+            "size": 22,
+            "radius": 22,
+            "color": ""
+          },
+          "onTap": "event:quality"
+        },
+        {
+          "rtype": "gpu",
+          "name": "zapCard",
           "gpu": "card",
           "x": 2140,
-          "y": 212,
+          "y": 482,
           "w": 700,
-          "h": 612,
+          "h": 358,
           "opts": {
             "title": "Kanallar",
             "radius": 28,
-            "size": 30,
+            "size": 26,
             "color": ""
           }
         },
         {
-          "name": "zapList",
           "rtype": "gpu",
+          "name": "zapList",
           "gpu": "list",
           "x": 2156,
-          "y": 284,
+          "y": 550,
           "w": 668,
-          "h": 526,
+          "h": 274,
           "opts": {
             "items": [],
             "sel": -1,
@@ -632,6 +657,25 @@
             "empty": "kanal secilmedi",
             "color": ""
           }
+        },
+        {
+          "rtype": "gpu",
+          "name": "fsExitBtn",
+          "gpu": "button",
+          "x": 2580,
+          "y": 92,
+          "w": 260,
+          "h": 70,
+          "opts": {
+            "text": "CIK",
+            "icon": "EXIT",
+            "style": "secondary",
+            "size": 24,
+            "radius": 20,
+            "color": "",
+            "hidden": true
+          },
+          "onTap": "event:fullscreen"
         }
       ]
     },
@@ -1191,7 +1235,7 @@
           "w": 830,
           "h": 100,
           "opts": {
-            "text": "SY IPTV - Surum 0.1.16\nXtream Codes (m3u_plus) - BMW iDrive 8",
+            "text": "SY IPTV - Surum 0.1.17\nXtream Codes (m3u_plus) - BMW iDrive 8",
             "size": 22,
             "font": "label",
             "align": "left",

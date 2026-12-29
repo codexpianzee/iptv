@@ -50,7 +50,8 @@ set('kanallar', 'prevMeta', { text: 'TR Ulusal - Kanal 1' });
 /* 2. Oynatici: TRT 1 playing, the zap list of its group */
 set('oynatici', 'statusChip', { text: 'CANLI', color: 'ok' });
 set('oynatici', 'nowHero', { text: 'TRT 1' });
-set('oynatici', 'stateTxt', { text: 'Oynuyor - ses ve goruntu ilk saniyede acilir' });
+set('oynatici', 'stateTxt', { text: 'Oynuyor' });
+set('oynatici', 'statsTxt', { text: 'kaynak 1.00x   fps 25.0   cpu 18%\ndec 120  shown 118  drop 0  late 12ms' });
 set('oynatici', 'zapList', { items: chans, sel: 0 });
 
 /* 3. Favoriler (no chip while idle: hidden like the app does) */

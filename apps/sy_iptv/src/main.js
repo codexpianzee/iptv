@@ -86,6 +86,10 @@ let diag = null, diagAsked = 0;            // the service's read-only diagnostic
 const QUALITY_NAMES = ['Tam ekran', 'Yuksek', 'Orta', 'Dusuk'];   // the service's picture modes (0..3)
 let quality = 0;
 let ytStats = null;                        // ytdec's stats line (fps / decoded / shown / dropped / late / cpu / pos)
+let fetchRate = 0;                         // media seconds the fetcher delivers per wall second (1.00 = real time)
+let fullscreen = false;                    // Oynatici's clean mode: only the video, all chrome hidden
+const CHROME = ['sideBg', 'logoBadge', 'logoIcon', 'appTitle', 'appSub', 'sideRule', 'oynaticiMenu',
+    'nowCard', 'nowHero', 'stateTxt', 'statsTxt', 'stopBtn', 'favBtn', 'fsBtn', 'qualBtn', 'zapCard', 'zapList'];
 /* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
 const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
 let gpuClient = null, videoIno = null;
@@ -123,6 +127,8 @@ function onSvcEvent(m) {
         else if (m.state === 'idle') playing = null;
         if (typeof m.quality === 'number') quality = m.quality;
         if ('st' in m) ytStats = m.st || null;
+        if (typeof m.fr === 'number') fetchRate = m.fr;
+        if (playState !== 'playing' && playState !== 'starting') fullscreen = false;   // stream over: back to the controls
     } else if (m.ev === 'quality') {
         if (typeof m.index === 'number') quality = m.index;
     } else if (m.ev === 'error') {
@@ -158,9 +164,9 @@ function chipNow() {                       // the header's status pill: { text, 
     return { text: '', color: 'dim' };
 }
 function stateText() {
-    if (!svc.connected) return 'Servis bulunamadi - MGU Store\'dan SY IPTV service kurulu mu?';
-    if (!playing) return 'Kanal secilmedi - Kanallar sayfasindan secin';
-    if (playState === 'playing') return 'Oynuyor - ses ve goruntu ilk saniyede acilir';
+    if (!svc.connected) return 'Servis bulunamadi';
+    if (!playing) return 'Kanal secilmedi';
+    if (playState === 'playing') return 'Oynuyor';
     if (playState === 'starting') return 'Baglaniyor...';
     if (playState === 'ended') return 'Yayin kesildi - tekrar deneyin';
     return 'Durduruldu';
@@ -180,6 +186,7 @@ function render() {
     if (!screens || !screens.st) return;
     syncVideo();
     const pg = screens.st.name, chip = chipNow();
+    if (pg !== 'oynatici') fullscreen = false;      // the clean mode belongs to the player page only
     screens.set('statusChip', { text: chip.text, color: chip.color, hidden: !chip.text });
     if (pg === 'kanallar') {
         screens.set('subTxt', {
@@ -195,14 +202,19 @@ function render() {
         screens.set('prevMeta', { text: fc ? fit(fc.group || '', 26) + ' - Kanal ' + (idx + 1) : 'kanal secilmedi' });
         screens.set('prevBadge', { hidden: !(fc && playing && String(fc.id) === String(playing.id)) });
     } else if (pg === 'oynatici') {
-        screens.set('subTxt', { text: playing ? fit(playing.name, 40) : '' });
-        screens.set('nowHero', { text: playing ? fit(playing.name, 30) : '--' });
+        // clean fullscreen: the chrome goes, the video stays on the whole app area (0..2880 x 76..840)
+        for (const n of CHROME) screens.set(n, { hidden: fullscreen });
+        screens.set('fsExitBtn', { hidden: !fullscreen });
+        screens.set('statusChip', { text: chip.text, color: chip.color, hidden: fullscreen || !chip.text });
+        screens.set('nowHero', { text: playing ? fit(playing.name, 24) : '--' });
         screens.set('stateTxt', { text: stateText() });
+        screens.set('qualBtn', { text: 'Kalite: ' + (QUALITY_NAMES[quality] || '-') });
         const liveV = playState === 'playing' && !!videoIno;      // the video 1 file is registered and playing
         screens.set('videoEl', { show: liveV, text: '' });
         screens.set('videoIcon', { hidden: liveV });
         screens.set('statsTxt', { text: ytStats
-            ? ('fps ' + (ytStats.fps || 0).toFixed(1) + '  dec ' + ytStats.dec + '  shown ' + ytStats.shown + '  drop ' + ytStats.drop + '  late ' + ytStats.late + '  cpu ' + ytStats.cpu + '%')
+            ? ('kaynak ' + fetchRate.toFixed(2) + 'x   fps ' + (ytStats.fps || 0).toFixed(1) + '   cpu ' + (ytStats.cpu || 0) + '%\n' +
+               'dec ' + ytStats.dec + '  shown ' + ytStats.shown + '  drop ' + ytStats.drop + '  late ' + ytStats.late + 'ms')
             : '' });
         const zi = playing ? chanRows.findIndex((c) => String(c.id) === String(playing.id)) : -1;
         screens.set('zapList', { items: chanRows.map((c, i) => ({ badge: String(i + 1), title: c.name })), sel: zi });
@@ -277,10 +289,19 @@ function onChange(name, o) {
     }
 }
 function onEvent(e) {
-    if (e === 'quality') {                                        // Goruntu kalitesi row: next picture mode
+    if (e === 'quality') {                                        // Kalite button / Goruntu kalitesi row: next picture mode
         quality = (quality + 1) % QUALITY_NAMES.length;
         svcSend({ cmd: 'quality', index: quality });
         render();
+        return;
+    }
+    if (e === 'fullscreen') {                                     // TAM EKRAN button / CIK in fullscreen
+        fullscreen = !fullscreen;
+        render();
+        return;
+    }
+    if (e === 'videoEl:0') {                                      // a tap on the picture leaves fullscreen
+        if (fullscreen) { fullscreen = false; render(); }
         return;
     }
     if (e === 'login') {
@@ -295,6 +316,7 @@ function onEvent(e) {
         svcSend({ cmd: 'stop' });
         playing = null;
         playState = 'idle';
+        fullscreen = false;
         render();
     } else if (e === 'fav') {
         if (playing && !favs.some((f) => String(f.id) === String(playing.id))) {
