@@ -19,9 +19,12 @@ Stdout, one JSON a line:
 
 TS: 188-byte packets; PAT (pid 0) -> PMT -> the first H.264 (stream_type 0x1b) video PID
 and the first MP2 (0x03/0x04) or AAC (0x0f) audio PID. PES headers stripped (H.264 in TS
-is Annex-B already). An access unit ends where the next VCL NAL (type 1-5) starts with
-first_mb_in_slice == 0, or where a non-VCL NAL follows VCL ones; the AU is a keyframe when
-it holds an IDR (type 5). HTTP redirects are followed (panels send streams to edge servers).
+is Annex-B already); a PES_packet_length is honoured (0xFF stuffing after a packet is not
+ES) and the PTS of each PES (PTS only or PTS+DTS) is the PTS of the access unit that starts
+in it. An access unit is one coded picture with its leading AUD/SPS/PPS/SEI: the next one
+starts at a non-VCL NAL after slices, or at the first slice (first_mb_in_slice == 0) of the
+next picture; the AU is a keyframe when it holds an IDR (type 5). HTTP redirects are
+followed (panels send streams to edge servers).
 
 Part of SY IPTV (GPL-3.0-or-later), on RideTube ytfetch.py's architecture (GPL,
 trnaslan/metube-idrive8): the fetcher writes files and events, the Node 8 daemon orchestrates,
@@ -255,24 +258,35 @@ def packets(src):
 
 # ---- PES / PSI ------------------------------------------------------------------------------
 def pes(payload, pusi):
-    """(pts_or_None, es) of a PES packet; continuations are all ES. PTS at 9 (DTS may follow)."""
+    """(pts_or_None, es, PES_packet_length) of a PES packet; continuations are all ES (caller
+    cuts them at the length). PTS at 9 (DTS may follow)."""
     if not pusi:
-        return (None, payload)
+        return (None, payload, 0)
     if len(payload) < 9 or payload[:3] != b'\x00\x00\x01':
-        return (None, b'')
-    if payload[3] < 0xE0:
-        return (None, b'')
+        return (None, b'', 0)
+    if payload[3] < 0xBC:               # PES stream ids: audio 0xC0..0xDF, video 0xE0..0xEF, ...
+        return (None, b'', 0)
+    plen = (payload[4] << 8) | payload[5]        # bytes after the length field; 0 = unbounded
     hd = payload[8]
     off = 9 + hd
     if len(payload) < off:
-        return (None, b'')
+        return (None, b'', plen)
     pts = None
     if (payload[7] & 0xC0) & 0x80 and len(payload) >= 14:      # '10' PTS only or '11' PTS+DTS
         p = payload[9:14]
-        if p[0] & 0x10:
+        # the 5 PTS bytes start '0010' (PTS only, 0x2_) or '0011' (PTS + DTS, 0x3_): bit 5 is
+        # set in both. Testing bit 4 (0x10) matched only '0011', so every PTS-only stream
+        # (the usual live TS) had no timestamps at all and the index fell back to 40 ms per
+        # record. With B-frames that put decode-order times on display-order frames.
+        if p[0] & 0x20:
             pts = ((((p[0] >> 1) & 7) << 30) | (p[1] << 22) | (((p[2] >> 1) & 0x7F) << 15)
                    | (p[3] << 7) | ((p[4] >> 1) & 0x7F))       # 90 kHz
-    return (pts, payload[off:])
+    es = payload[off:]
+    if plen:
+        # the packet may be padded after its declared end (0xFF stuffing, an adaptation field
+        # does not count in the payload): the ES ends plen - 3 - hd bytes after off
+        es = es[:max(0, plen - 3 - hd)]
+    return (pts, es, plen)
 
 
 def section(payload):
@@ -318,40 +332,57 @@ def pmt_streams(table):
 
 # ---- H.264 ----------------------------------------------------------------------------------
 def au_bounds(buf):
-    """access-unit starts in a complete Annex-B buffer: [(start, has_idr)]."""
+    """access-unit starts in a complete Annex-B buffer: [start, ...]."""
     return _AuScan().feed(buf)
 
 
+def has_idr(buf):
+    """True if the Annex-B buffer holds an IDR slice (NAL type 5)."""
+    i = buf.find(b'\x00\x00\x01')
+    n = len(buf)
+    while i >= 0:
+        if i + 3 < n and (buf[i + 3] & 0x1F) == 5:
+            return True
+        i = buf.find(b'\x00\x00\x01', i + 3)
+    return False
+
+
 class _AuScan(object):
-    """Incremental access-unit scanner: feed() the ES as it arrives, get the AU boundaries
-    without rescanning what was scanned (live streams need this to keep up)."""
+    """Incremental access-unit scanner: feed() the ES as it arrives, get the start of each
+    access unit without rescanning what was scanned (live streams need this to keep up).
+
+    An access unit is one coded picture with its leading parameter sets (AUD, SPS, PPS, SEI).
+    It ends - the next one starts - at the NAL unit after its slices: a non-VCL NAL (AUD,
+    SPS, PPS, SEI, prefix NAL) once slices were seen, or the first slice (first_mb_in_slice
+    == 0) of the next picture. The slice after an AU's own AUD/SPS/PPS is the SAME unit, not
+    a new one (ytdec's NalReader splits access units by the same rule)."""
     def __init__(self):
         self.i = 0            # scan position in the buffer (kept when feed returns)
-        self.vcl = False       # inside VCL NALs of the current picture
+        self.vcl = False      # slices seen since the last boundary
 
     def feed(self, buf):
         out = []
         n = len(buf)
         i = self.i
-        # do not look at the last 3 bytes: a start code may still be arriving
+        # a start code may still be arriving: only whole NAL headers are looked at
         end = n - 3
-        # bytes.find: C speed - a byte-by-byte Python loop over 1 MB/s of ES was the bottleneck
         while i < end:
-            j = buf.find(b'\x00\x00\x01', i, end + 3)
+            j = buf.find(b'\x00\x00\x01', i, n)
             if j < 0:
                 i = end
                 break
-            if j + 3 >= n:
+            if j + 4 >= n:
+                i = j                      # header byte not here yet: look again next feed
                 break
             t = buf[j + 3] & 0x1F
-            if 1 <= t <= 5:
-                fmb = (buf[j + 4] & 0x80) != 0 if j + 5 < n else True
-                if not self.vcl or fmb:
-                    out.append((j, t == 5))
-                self.vcl = True
-            else:
-                if self.vcl:
-                    out.append((j, False))
+            if 1 <= t <= 5:                # slice
+                if not self.vcl:
+                    self.vcl = True        # first slice of this picture
+                elif buf[j + 4] & 0x80:    # first_mb_in_slice == 0: the next picture starts
+                    out.append(j)
+            elif t in (6, 7, 8, 9) or 14 <= t <= 18:
+                if self.vcl:               # parameter sets / AUD after slices: the next AU starts
+                    out.append(j)
                     self.vcl = False
             i = j + 4
         self.i = i if i < end else max(0, n - 3)
@@ -460,7 +491,9 @@ def play(url, out_dir, max_s, reconnect):
     audio_k = None
     base_pts = None
     pend = bytearray()  # video ES bytes of the AU being assembled (extended in place: a bytes += per TS packet copied the whole AU)
-    pend_pts = None
+    a_left = v_left = 0  # bytes of the open PES packet still to come (-1: unbounded, 0: closed)
+    marks = []          # [offset in pend, pts] of the video PES headers that carried a PTS
+    cur_pts = None      # PTS of the access unit that starts at pend[0] (the PES that carried its start)
     scan = _AuScan()
     hdr_done = False
     t0 = time.time()
@@ -498,7 +531,16 @@ def play(url, out_dir, max_s, reconnect):
             emit({'ev': 'pids', 'video': vid, 'audio': aud, 'audio_kind': audio_k})
             continue
         if pid == aud:
-            _, es = pes(payload, pusi)
+            if pusi:
+                _, es, plen = pes(payload, pusi)
+                a_left = max(0, 6 + plen - len(payload)) if plen else -1   # -1: unbounded
+            elif a_left == 0:
+                continue
+            elif a_left > 0:
+                es = payload[:a_left]
+                a_left = max(0, a_left - len(payload))
+            else:
+                es = payload
             if es:
                 af.write(es)
                 af.flush()               # iptaud/ytalsa read this file while it grows
@@ -506,26 +548,64 @@ def play(url, out_dir, max_s, reconnect):
             continue
         if pid != vid:
             continue
-        pts, es = pes(payload, pusi)
+        if pusi:
+            pts, es, plen = pes(payload, pusi)
+            v_left = max(0, 6 + plen - len(payload)) if plen else -1       # -1: unbounded
+        elif v_left == 0:
+            continue
+        elif v_left > 0:
+            pts = None
+            es = payload[:v_left]
+            v_left = max(0, v_left - len(payload))
+        else:
+            pts = None
+            es = payload
         if not es:
             continue
-        if pend_pts is None and pts is not None:
-            pend_pts = pts
-            if base_pts is None:
-                base_pts = pts
+        # The PTS of a PES header is the PTS of the first access unit that STARTS in that PES
+        # packet (ISO 13818-1). It is therefore the PTS of the unit at pend[0] only when the
+        # PES carries that unit's start; a PES that arrives while a unit is already open
+        # (the usual case: one PES per picture) belongs to the NEXT unit - the one starting at
+        # the boundary found below. (Taking the next PTS for the current unit was off by one
+        # picture: harmless without B-frames, but it scrambled the display order with them.)
+        off = len(pend)
         pend += es
+        if pts is not None:
+            if cur_pts is None and off == 0:
+                cur_pts = pts                  # this PES carried the start of the open unit
+                if base_pts is None:
+                    base_pts = pts
+            else:
+                marks.append((off, pts))
         bytes_v += len(es)
         bounds = scan.feed(pend)
         base_off = 0               # boundaries were computed against the pre-truncation buffer
-        for (b0, idr) in bounds:
+        for b0 in bounds:
             pos = b0 - base_off
             base_off = b0
             if pos <= 0:
                 continue
+            au = bytes(pend[:pos])
+            # which PES carried the start of the NEXT unit (at pos): the last PTS mark up to it
+            # (+3: a 00 00 00 01 start code may have been split across two PES packets)
+            next_pts = None
+            rest = []
+            for (m_off, m_pts) in marks:
+                if m_off <= pos + 3:
+                    next_pts = m_pts
+                else:
+                    rest.append((m_off - pos, m_pts))
+            marks = rest
+            del pend[:pos]
+            scan.i = max(0, scan.i - pos)
+            au_pts = cur_pts
+            cur_pts = next_pts
+            if base_pts is None and cur_pts is not None:
+                base_pts = cur_pts
             if not hdr_done:
-                wh = sps_wh(pend[:pos])
+                wh = sps_wh(au)
                 if not wh:
-                    continue                 # no SPS yet: wait for more ES
+                    continue                 # the stream began mid-GOP: drop units until the first SPS
                 # ytdec/src/index.h: 32-byte header - MGYI, version 1, w, h, fps num/den,
                 # 2 pad, the record count at offset 16 (updated below), 12 pad
                 idxf.write(struct.pack('<4sHHHHHxxI12x', b'MGYI', 1, wh[0], wh[1], 25, 1, 0))
@@ -533,13 +613,10 @@ def play(url, out_dir, max_s, reconnect):
                 hdr_done = True
                 emit({'ev': 'stream', 'w': wh[0], 'h': wh[1], 'fps': 25,
                       'audio': audio_k, 'rate': 48000})
-            au = bytes(pend[:pos])
-            del pend[:pos]
-            scan.i = max(0, scan.i - pos)
-            ms = int(round((pend_pts - base_pts) / 90.0)) if pend_pts is not None else frames * 40
+            ms = max(0, int(round((au_pts - base_pts) / 90.0))) if au_pts is not None and base_pts is not None else frames * 40
             vf.write(au)
             vf.flush()                   # ytdec reads video.h264 while it grows
-            idxf.write(struct.pack('<IQIB', ms & 0xFFFFFFFF, vpos, len(au), 1 if idr else 0))
+            idxf.write(struct.pack('<IQIB', ms & 0xFFFFFFFF, vpos, len(au), 1 if has_idr(au) else 0))
             idxf.flush()
             vpos += len(au)
             frames += 1
@@ -547,7 +624,6 @@ def play(url, out_dir, max_s, reconnect):
             os.pwrite(idxf.fileno(), struct.pack('<I', frames), 16)
             if frames % 5 == 0:
                 emit({'ev': 'frame', 'pts': ms})
-            pend_pts = None
     if not hdr_done:
         emit({'ev': 'error', 'err': 'no SPS/frames in the stream (HEVC? wrong pid?)'})
     else:
