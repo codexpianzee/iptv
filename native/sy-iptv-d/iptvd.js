@@ -28,6 +28,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
+const audio = require('./audio.js');
 
 const BASE = process.env.IPTV_BASE || '/var/opt/sy-iptv-d';
 const RUN = process.env.IPTV_RUN || '/run/sy-iptv-d';
@@ -41,27 +42,43 @@ const STATE = path.join(BASE, 'state');
 const CH_FILE = path.join(STATE, 'channels.json');
 const CTL = path.join(RUN, 'ctl.sock');
 const VIDEO_OUT = process.env.IPTV_VIDEO || '/dev/shm/mgu-video-ridetube';   // fixed in the ytdec binary
-const RECT = process.env.IPTV_RECT || '1358x764';    // 16:9 as tall as the iDrive 8 app area (RideTube's rect)
-/* the picture modes (Ayarlar > Goruntu kalitesi):
- *   0 Tam ekran - 2048x544 --fill: the 16:9 picture centre-cropped to the 2880x764 area's 3.77:1
- *   1 Yuksek    - 1358x764 fit : 16:9 as tall as the area
- *   2 Orta      - 960x540 fit
- *   3 Dusuk     - 640x360 fit  */
-const QUALITIES = [{ rect: '2048x544', fill: true }, { rect: '1358x764', fill: false }, { rect: '960x540', fill: false }, { rect: '640x360', fill: false }];
+/* the picture (Oynatici "Ekran" + "Kalite", Ayarlar rows): the aspect mode x the decoder's output size.
+ *   fit  (Sigdir): the whole 16:9 picture, as tall as the area (1358x764) - pillarboxed on the 2880 wide screen
+ *   fill (Doldur): the picture centre-cropped to the area's 3.77:1 and the whole width (2048x544) - fills the screen
+ *   mid/low are the same shapes at 960x540 / 640x360 (fit) and 1280x340 / 1024x272 (fill) */
+const PICTURE = {
+    fit: { high: '1358x764', mid: '960x540', low: '640x360' },
+    fill: { high: '2048x544', mid: '1280x340', low: '1024x272' }
+};
+const RES_KEYS = ['high', 'mid', 'low'];
+let picture = { mode: 'fit', res: 'high' };
+try {
+    const q = JSON.parse(fs.readFileSync(path.join(STATE, 'quality.json'), 'utf8')) || {};
+    if (q.mode === 'fit' || q.mode === 'fill') picture.mode = q.mode;
+    if (RES_KEYS.indexOf(q.res) >= 0) picture.res = q.res;
+    if (typeof q.index === 'number' && q.mode === undefined) {      // the old single index (0 Tam ekran = fill, 1 Yuksek, 2 Orta, 3 Dusuk)
+        picture.mode = q.index === 0 ? 'fill' : 'fit';
+        picture.res = q.index === 2 ? 'mid' : q.index === 3 ? 'low' : 'high';
+    }
+} catch (e) { /* defaults: Sigdir, Yuksek */ }
+function setPicture(a, reply) {
+    const next = { mode: picture.mode, res: picture.res };
+    if (a.mode === 'fit' || a.mode === 'fill') next.mode = a.mode;
+    if (RES_KEYS.indexOf(a.res) >= 0) next.res = a.res;
+    const changed = next.mode !== picture.mode || next.res !== picture.res;
+    picture = next;
+    try { fs.writeFileSync(path.join(STATE, 'quality.json'), JSON.stringify(picture)); } catch (e) { /* not kept */ }
+    if (changed) {
+        log('picture: ' + picture.mode + ' ' + picture.res + ' (' + PICTURE[picture.mode][picture.res] + (picture.mode === 'fill' ? ' fill' : '') + ')');
+        if (live.ytdec) restartVideo();       // the new shape at once, mid-play
+    }
+    if (reply) reply({ ev: 'picture', mode: picture.mode, res: picture.res });
+}
 /* ytdec only re-reads index.bin every 250 ms once it has caught up with the fetcher (player.cpp). With the clock
  * tracking the live edge frame by frame it caught up constantly: 250 ms of frames arrive at once, all but the
  * newest are late and dropped (2-4 fps slideshow). The clock therefore plays BUFFER_MS behind the newest fetched
  * frame: the records are always there before the frame is due and ytdec paces at the stream's 25 fps. */
 const BUFFER_MS = 800;
-let quality = 0;
-try { const q = JSON.parse(fs.readFileSync(path.join(STATE, 'quality.json'), 'utf8')); if (q && typeof q.index === 'number' && q.index >= 0 && q.index < QUALITIES.length) quality = q.index; } catch (e) { /* default 0 */ }
-function setQuality(i, reply) {
-    if (typeof i !== 'number' || i < 0 || i >= QUALITIES.length) return reply && reply({ ev: 'error', err: 'kalite?' });
-    quality = i;
-    try { fs.writeFileSync(path.join(STATE, 'quality.json'), JSON.stringify({ index: quality })); } catch (e) {}
-    log('quality: ' + QUALITIES[quality].rect + (QUALITIES[quality].fill ? ' fill' : ''));
-    if (reply) reply({ ev: 'quality', index: quality });
-}
 const LOG = path.join(BASE, 'log');
 
 /* Node 8 has no mkdirSync(..., {recursive:true}): the option is ignored and an
@@ -302,14 +319,19 @@ function cmdList(a, reply) {
     reply({ ev: 'list', total: rows.length, rows: rows.slice(from, to) });
 }
 
-/* ---------- the play: fetcher + ytdec + iptaud via ytalsa ---------------------------------------- */
-const live = { fetch: null, ytdec: null, alsa: null, chan: null, list: [], at: 0, frames: 0, state: 'idle', base: 0 };
+/* ---------- the play: fetcher + ytdec + audio.js -------------------------------------------------- */
+const live = { fetch: null, ytdec: null, chan: null, list: [], at: 0, frames: 0, state: 'idle', base: 0 };
+let clockTimer = null, lastStatsAt = 0, lastFetchLog = 0, fetchT0 = 0;
+let audioJob = null, audioStartMs = 0;       // audio.js's job for this play; its audio.es starts at audioStartMs on the video's time line
+
 function killLive() {
-    for (const k of ['fetch', 'ytdec', 'alsa']) {
+    for (const k of ['fetch', 'ytdec']) {
         if (live[k]) { try { live[k].kill('SIGTERM'); } catch (e) {} live[k] = null; }
     }
+    if (audioJob) { try { audioJob.stop(); } catch (e) {} audioJob = null; }
     live.state = 'idle';
     live.st = null; live.clockBase = null; live.lastPts = null; live.rateBase = null; live.rate = 0;
+    live.audioClock = false; live.audioAnchor = null; live.audioStarted = false; audioStartMs = 0;
     try { fs.unlinkSync(VIDEO_OUT); } catch (e) {}
     try { for (const f of ['video.h264', 'index.bin', 'audio.es']) fs.unlinkSync(path.join(CACHE, f)); } catch (e) {}
 }
@@ -324,10 +346,59 @@ function spawnLine(name, cmd, args, onLine, onExit, ids) {
     return p;
 }
 function monoMs() { const t = process.hrtime(); return Math.floor(t[0] * 1000 + t[1] / 1e6); }
+/* where the picture should be now (ms on the fetch's time line): the audio clock once the sound plays (lip sync),
+ * else the buffered fetch clock: the anchor is the fetcher's pts minus BUFFER_MS, never past live.frames + 40 */
+function clockValue(mono) {
+    if (live.audioClock && live.audioAnchor) return live.audioAnchor.ms + (mono - live.audioAnchor.mono);
+    const cb = live.clockBase;
+    if (!cb) return 0;
+    return Math.min(cb.pts + (mono - cb.mono), live.frames + 40);
+}
 function clock(ms) { if (live.ytdec) { try { live.ytdec.stdin.write('clock ' + Math.floor(ms) + ' ' + monoMs() + '\n'); } catch (e) {} } }
+function clockTick() {
+    if (live.state !== 'playing' || !live.ytdec || !live.clockBase) return;
+    clock(clockValue(monoMs()));
+}
+/* ytalsa's time event: the audio is at audioStartMs + elapsed ms on the video's time line. The first one makes the
+ * picture follow the sound: a seek back (the route search took seconds) or nowhere if it is already there. */
+function onAudioTime(elapsed) {
+    if (!audioJob || live.state !== 'playing') return;
+    const ms = audioStartMs + elapsed, mono = monoMs();
+    live.audioAnchor = { ms: ms, mono: mono };
+    if (!live.audioClock) {
+        live.audioClock = true;
+        const cur = clockValue(mono), d = ms - cur;
+        log('audio clock: video ' + Math.round(cur) + 'ms -> ses ' + Math.round(ms) + 'ms (fark ' + Math.round(d) + 'ms)');
+        if (live.ytdec && Math.abs(d) > 250) { try { live.ytdec.stdin.write('seek ' + Math.max(0, Math.floor(ms)) + '\n'); } catch (e) {} }
+    }
+    clock(ms);
+}
+function onAudioLost() {      // the player went away while playing: the picture goes on with the fetch clock
+    if (!live.audioClock) return;
+    live.audioClock = false; live.audioAnchor = null;
+    log('audio clock lost: video back to the fetch clock (' + Math.round(clockValue(monoMs())) + 'ms)');
+}
+function startAudio(kind) {
+    if (audioJob) return;
+    live.audio = kind;
+    audioStartMs = 0; live.audioClock = false; live.audioAnchor = null;
+    audioJob = audio.start({
+        kind: kind,
+        file: path.join(CACHE, 'audio.es'),
+        stateFile: path.join(STATE, 'audio.json'),
+        log: (m) => {
+            audioLog.push(String(m).slice(0, 120));
+            if (audioLog.length > 8) audioLog.shift();
+            log(m);
+        },
+        onTime: onAudioTime,
+        onLost: onAudioLost
+    });
+}
+const audioLog = [];          // the last audio lines (Ayarlar > diag: "ses log")
 function statusObj() {
     return { ev: 'status', state: live.state, chan: live.chan, frames: live.frames,
-        w: live.w, h: live.h, audio: live.audio, quality: quality, st: live.st || null, fr: live.rate || 0,
+        w: live.w, h: live.h, audio: live.audio, mode: picture.mode, res: picture.res, st: live.st || null, fr: live.rate || 0,
         groups: chans ? Object.keys(chans.channels).length : 0 };
 }
 function cmdPlay(a, reply) {
@@ -337,12 +408,14 @@ function cmdPlay(a, reply) {
     killLive();
     live.chan = c; live.frames = 0; live.w = live.h = live.audio = 0; live.state = 'starting';
     live.clockBase = null; live.lastPts = null; live.rateBase = null; live.rate = 0; live.st = null;
+    live.audioStarted = false; live.audioClock = false; live.audioAnchor = null; audioStartMs = 0;
     fetchT0 = Date.now(); lastFetchLog = 0;
     live.list = chans.channels.filter((x) => x.group === c.group);
     log('play: ' + c.name + ' (' + c.url.slice(-24) + ')');
     live.fetch = spawnLine('fetch', PY3, ['-I', FETCH, 'play', c.url, '--dir', CACHE, '--reconnect'],
         (m) => {
-            if (m.ev === 'pids' && !live.alsa && m.audio) startAudio(m.audio_kind);
+            if (m.ev === 'pids' && !live.audioStarted && m.audio) { live.audioStarted = true; startAudio(m.audio_kind); }
+            if (m.ev === 'audio') audioStartMs = m.start_ms || 0;
             if (m.ev === 'stream') { live.w = m.w; live.h = m.h; startVideo(); }
             if (m.ev === 'frame') {
                 live.frames = m.pts;
@@ -371,18 +444,20 @@ function cmdPlay(a, reply) {
         netIds());
     reply({ ev: 'ok', chan: c });
 }
-let clockTimer = null, lastStatsAt = 0, lastFetchLog = 0, fetchT0 = 0;
 function startVideo() {
     if (live.ytdec) return;
     live.state = 'playing';
-    const q = QUALITIES[quality];
-    const vargs = ['--dir', CACHE, '--rect', q.rect];
-    if (q.fill) vargs.push('--fill');
-    try { live.ytdec = cp.spawn(YTDEC, vargs, { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] }); }
+    const rect = PICTURE[picture.mode][picture.res], fill = picture.mode === 'fill';
+    const vargs = ['--dir', CACHE, '--rect', rect];
+    if (fill) vargs.push('--fill');
+    let yp;
+    try { yp = cp.spawn(YTDEC, vargs, { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch (e) { return log('ytdec spawn: ' + e.message); }
-    live.ytdec.stdin.on('error', () => {});
+    live.ytdec = yp;
+    yp.stdin.on('error', () => {});
     // its JSON events on stdout (ready / stats / eof / error) MUST be read: an unread pipe fills and ytdec blocks
-    readline.createInterface({ input: live.ytdec.stdout }).on('line', (l) => {
+    readline.createInterface({ input: yp.stdout }).on('line', (l) => {
+        if (live.ytdec !== yp) return;             // a stopped / replaced decoder
         try {
             const m = JSON.parse(l);
             if (m.ev === 'error') log('ytdec error: ' + m.msg);
@@ -398,32 +473,21 @@ function startVideo() {
             }
         } catch (e) { /* not json */ }
     });
-    readline.createInterface({ input: live.ytdec.stderr }).on('line', (l) => log('ytdec: ' + l.slice(0, 300)));
-    live.ytdec.on('exit', (c) => { log('ytdec exit ' + c); live.ytdec = null; });
+    readline.createInterface({ input: yp.stderr }).on('line', (l) => { if (live.ytdec === yp) log('ytdec: ' + l.slice(0, 300)); });
+    yp.on('exit', (c) => { log('ytdec exit ' + c); if (live.ytdec === yp) live.ytdec = null; });
     if (!clockTimer) clockTimer = setInterval(clockTick, 100);   // RideTube's silentTick: 100 ms
-    log('ytdec on ' + q.rect + (q.fill ? ' fill' : ''));
+    log('ytdec on ' + rect + (fill ? ' fill' : '') + ' (' + picture.mode + ' ' + picture.res + ')');
+    // a restart mid-play (picture mode changed): start at the position playing now, not at the channel's first frame
+    const p0 = Math.floor(clockValue(monoMs()));
+    if (p0 > 100) { try { yp.stdin.write('seek ' + p0 + '\n'); } catch (e) {} }
 }
-function clockTick() {     // the buffered clock: the anchor is the fetcher's pts minus BUFFER_MS; never past live.frames
-    if (live.state !== 'playing' || !live.ytdec || !live.clockBase) return;
-    const mono = monoMs(), cb = live.clockBase;
-    const el = Math.min(cb.pts + (mono - cb.mono), live.frames + 40);
-    clock(el);
-}
-function startAudio(kind) {
-    if (live.alsa) return;
-    live.audio = kind;
-    const args = YTALSA.slice(1).concat(['probe']);
-    cp.execFile(YTALSA[0], args, { timeout: 20000 }, (e, out) => {
-        let dev = null;
-        try { const j = JSON.parse(String(out)); dev = (Array.isArray(j.devices) ? j.devices : []).filter((d) => /smartx/i.test(d))[0] || (Array.isArray(j.devices) ? j.devices : [])[0]; } catch (x) {}
-        if (!dev) { log('audio: no smartx device (' + (e ? e.message : 'probe said none') + ')'); return replyAll({ ev: 'error', err: 'ses aygiti bulunamadi - goruntu devam' }); }
-        log('audio: ' + kind + ' -> ' + dev);
-        const play = YTALSA.slice(1).concat(['play', '--device', dev, '--decoder', IPTAUD,
-            '--file', path.join(CACHE, 'audio.es'), '--no-setuid']);
-        live.alsa = cp.spawn(YTALSA[0], play, { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] });
-        live.alsa.stdin.on('error', () => {});
-        readline.createInterface({ input: live.alsa.stderr }).on('line', (l) => log('ytalsa: ' + l.slice(0, 200)));
-    });
+function restartVideo() {      // the picture mode / quality changed while playing: same stream, new shape
+    const yp = live.ytdec;
+    if (!yp) return;
+    live.ytdec = null;
+    try { yp.kill('SIGTERM'); } catch (e) {}
+    live.st = null;
+    startVideo();
 }
 function cmdZap(a, reply) {
     if (!live.chan || !live.list.length) return reply({ ev: 'error', err: 'kanal yok' });
@@ -445,9 +509,11 @@ function cmdDiag(a, reply) {
         info.hw = 'dri=' + fs.existsSync('/dev/dri/renderD128') + ' mfx=' + fs.existsSync('/usr/lib/libmfxhw64.so') +
             ' va=' + fs.existsSync('/usr/lib/libva.so.1') + ' ' + cpu.replace(/^[^:]*:\s*/, '').slice(0, 40);
     } catch (e) { info.hw = 'ERR ' + e.message; }
+    try { info.aud = audioJob && audioJob.info ? audioJob.info() : null; } catch (e) { info.aud = null; }
+    info.audiolog = audioLog.slice(-4);
     try {
-        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-12)
-            .map((l) => l.replace(/^\S+\s+/, '').slice(0, 150));      // the last log lines (play, ytdec, fetch, ytalsa)
+        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-4)
+            .map((l) => l.replace(/^\S+\s+/, '').slice(0, 120));       // the last log lines (play, ytdec, fetch, ytalsa)
     } catch (e) { info.log = ['yok']; }
     let done = false;
     const finish = (probe) => { if (done) return; done = true; reply({ ev: 'diag', info: info, probe: probe }); };
@@ -483,7 +549,7 @@ const server = net.createServer((s) => {
         else if (m.cmd === 'play') cmdPlay(m, reply);
         else if (m.cmd === 'zap') cmdZap(m, reply);
         else if (m.cmd === 'diag') cmdDiag(m, reply);
-        else if (m.cmd === 'quality') setQuality(m.index, reply);
+        else if (m.cmd === 'picture') setPicture(m, reply);
         else if (m.cmd === 'stop') { killLive(); reply({ ev: 'ok' }); }
         else reply({ ev: 'error', err: 'cmd?' });
     });

@@ -14,6 +14,7 @@ Writes into --dir, all growing while the stream runs (ytdec waits for growing in
 Stdout, one JSON a line:
   {"ev":"pids","video":pid,"audio":pid,"audio_kind":"mp2|aac"}
   {"ev":"stream","w":1920,"h":1080,"fps":25,...} once the SPS is parsed
+  {"ev":"audio","start_ms":-120} the first audio PES's PTS on the video's time line
   {"ev":"frame","pts":ms} every 5th access unit (the daemon's clock pacing)
   {"ev":"reconnect","err":..} {"ev":"end",..} {"ev":"error","err":..}
 
@@ -490,6 +491,8 @@ def play(url, out_dir, max_s, reconnect):
     pmt_pid = vid = aud = None
     audio_k = None
     base_pts = None
+    first_audio_pts = None      # PTS of the first audio PES: where audio.es starts on the video's time line
+    audio_said = False
     pend = bytearray()  # video ES bytes of the AU being assembled (extended in place: a bytes += per TS packet copied the whole AU)
     a_left = v_left = 0  # bytes of the open PES packet still to come (-1: unbounded, 0: closed)
     marks = []          # [offset in pend, pts] of the video PES headers that carried a PTS
@@ -501,6 +504,9 @@ def play(url, out_dir, max_s, reconnect):
     src = Source(url, reconnect)
     gen = packets(src)
     while True:
+        if not audio_said and base_pts is not None and first_audio_pts is not None:
+            audio_said = True
+            emit({'ev': 'audio', 'start_ms': int(round((first_audio_pts - base_pts) / 90.0))})
         try:
             pid, payload, pusi = next(gen)
         except StopIteration:
@@ -532,7 +538,9 @@ def play(url, out_dir, max_s, reconnect):
             continue
         if pid == aud:
             if pusi:
-                _, es, plen = pes(payload, pusi)
+                apts, es, plen = pes(payload, pusi)
+                if first_audio_pts is None and apts is not None:
+                    first_audio_pts = apts
                 a_left = max(0, 6 + plen - len(payload)) if plen else -1   # -1: unbounded
             elif a_left == 0:
                 continue

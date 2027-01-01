@@ -83,13 +83,15 @@ let chanCount = 0, groups = [], selGroup = -1, chanRows = [];
 let playing = null, playState = 'idle', lastErr = '', loggingIn = false;
 let darkTheme = false;                     // data/theme.json: { "dark": true } -> the dark kit theme
 let diag = null, diagAsked = 0;            // the service's read-only diagnostic report (Ayarlar page)
-const QUALITY_NAMES = ['Tam ekran', 'Yuksek', 'Orta', 'Dusuk'];   // the service's picture modes (0..3)
-let quality = 0;
+const MODE_NAMES = { fit: 'Sığdır', fill: 'Doldur' };            // Ekran: the whole picture, or the screen filled (centre crop)
+const RES_NAMES = { high: 'Yüksek', mid: 'Orta', low: 'Düşük' };  // Kalite: the decoder's output size
+const RES_ORDER = ['high', 'mid', 'low'];
+let picMode = 'fit', picRes = 'high';      // the service's picture (status mode/res, cmd picture)
 let ytStats = null;                        // ytdec's stats line (fps / decoded / shown / dropped / late / cpu / pos)
 let fetchRate = 0;                         // media seconds the fetcher delivers per wall second (1.00 = real time)
 let fullscreen = false;                    // Oynatici's clean mode: only the video, all chrome hidden
 const CHROME = ['sideBg', 'logoBadge', 'logoIcon', 'appTitle', 'appSub', 'sideRule', 'oynaticiMenu',
-    'nowCard', 'nowHero', 'stateTxt', 'statsTxt', 'stopBtn', 'favBtn', 'fsBtn', 'qualBtn', 'zapCard', 'zapList'];
+    'nowCard', 'nowHero', 'stateTxt', 'statsTxt', 'stopBtn', 'favBtn', 'fsBtn', 'modeBtn', 'qualBtn', 'zapCard', 'zapList'];
 /* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
 const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
 let gpuClient = null, videoIno = null;
@@ -125,12 +127,14 @@ function onSvcEvent(m) {
         playState = m.state || 'idle';
         if (m.chan) playing = m.chan;
         else if (m.state === 'idle') playing = null;
-        if (typeof m.quality === 'number') quality = m.quality;
+        if (m.mode === 'fit' || m.mode === 'fill') picMode = m.mode;
+        if (RES_NAMES[m.res]) picRes = m.res;
         if ('st' in m) ytStats = m.st || null;
         if (typeof m.fr === 'number') fetchRate = m.fr;
         if (playState !== 'playing' && playState !== 'starting') fullscreen = false;   // stream over: back to the controls
-    } else if (m.ev === 'quality') {
-        if (typeof m.index === 'number') quality = m.index;
+    } else if (m.ev === 'picture') {
+        if (m.mode === 'fit' || m.mode === 'fill') picMode = m.mode;
+        if (RES_NAMES[m.res]) picRes = m.res;
     } else if (m.ev === 'error') {
         loggingIn = false;
         lastErr = String(m.err || '');
@@ -149,7 +153,10 @@ function diagText() {
         (l && typeof l === 'object' ? ' lease=' + (l.ip || '-') + ' dns=' + (l.dns || []).join(',') : ' lease=' + l));
     L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-') + ' tcp1111=' + (p.tcp_1111 || '-'));
     if (i.hw) L.push('hw: ' + i.hw);
-    if (i.log && i.log.length) L.push('LOG:\n' + i.log.slice(-6).join('\n'));
+    const a = i.aud;
+    L.push('ses: ' + (a ? [a.phase, a.device, a.route, a.flow].filter(Boolean).join(' ') : 'yok'));
+    if (i.audiolog && i.audiolog.length) L.push('ses log:\n' + i.audiolog.slice(-4).join('\n'));
+    if (i.log && i.log.length) L.push('log:\n' + i.log.slice(-4).join('\n'));
     return L.join('\n');
 }
 
@@ -205,10 +212,13 @@ function render() {
         // clean fullscreen: the chrome goes, the video stays on the whole app area (0..2880 x 76..840)
         for (const n of CHROME) screens.set(n, { hidden: fullscreen });
         screens.set('fsExitBtn', { hidden: !fullscreen });
+        screens.set('fsModeBtn', { hidden: !fullscreen });
         screens.set('statusChip', { text: chip.text, color: chip.color, hidden: fullscreen || !chip.text });
         screens.set('nowHero', { text: playing ? fit(playing.name, 24) : '--' });
         screens.set('stateTxt', { text: stateText() });
-        screens.set('qualBtn', { text: 'Kalite: ' + (QUALITY_NAMES[quality] || '-') });
+        screens.set('modeBtn', { text: 'Ekran: ' + (MODE_NAMES[picMode] || '-') });
+        screens.set('fsModeBtn', { text: 'Ekran: ' + (MODE_NAMES[picMode] || '-') });
+        screens.set('qualBtn', { text: 'Kalite: ' + (RES_NAMES[picRes] || '-') });
         const liveV = playState === 'playing' && !!videoIno;      // the video 1 file is registered and playing
         screens.set('videoEl', { show: liveV, text: '' });
         screens.set('videoIcon', { hidden: liveV });
@@ -232,7 +242,8 @@ function render() {
             : chanCount ? 'Hazir - Kanallar sayfasindan izlemeye baslayin'
             : 'Baglanmak icin BAGLAN butonuna basin' });
         screens.set('themeRow', { on: darkTheme });
-        screens.set('kaliteRow', { text: QUALITY_NAMES[quality] || '-' });
+        screens.set('modeRow', { text: MODE_NAMES[picMode] || '-' });
+        screens.set('kaliteRow', { text: RES_NAMES[picRes] || '-' });
         screens.set('diagTxt', { text: diagText() });
         if (svc.connected && Date.now() - diagAsked > 15000) { diagAsked = Date.now(); svcSend({ cmd: 'diag' }); }
     }
@@ -289,9 +300,15 @@ function onChange(name, o) {
     }
 }
 function onEvent(e) {
-    if (e === 'quality') {                                        // Kalite button / Goruntu kalitesi row: next picture mode
-        quality = (quality + 1) % QUALITY_NAMES.length;
-        svcSend({ cmd: 'quality', index: quality });
+    if (e === 'mode') {                                           // Ekran: Sigdir <-> Doldur (player button, fullscreen button, Ayarlar row)
+        picMode = picMode === 'fit' ? 'fill' : 'fit';
+        svcSend({ cmd: 'picture', mode: picMode, res: picRes });
+        render();
+        return;
+    }
+    if (e === 'quality') {                                        // Kalite: Yuksek -> Orta -> Dusuk (player button, Ayarlar row)
+        picRes = RES_ORDER[(RES_ORDER.indexOf(picRes) + 1) % RES_ORDER.length];
+        svcSend({ cmd: 'picture', mode: picMode, res: picRes });
         render();
         return;
     }
