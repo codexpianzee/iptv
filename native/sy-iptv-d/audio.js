@@ -233,6 +233,9 @@ function AudioJob(opts) {
     this.phase = 'start';
     this.flow = null; this.playerErr = null; this.exited = false;
     this.playingSince = 0;
+    this.playingKey = null;      // 'direct:<dev>' / 'focus:<inst>|<dev>' of what plays now
+    this.searching = false;
+    this.state = { v: 2, best: null, silent: {} };
     this.said = {};
 }
 AudioJob.prototype.say = function (m, key, every) {
@@ -309,7 +312,7 @@ AudioJob.prototype.openCC = async function () {
     if (this.cc) return this.cc;
     const d = describeCC();
     this.ccInst = d.inst;
-    this.say('CommandControl: ' + d.file + ' (' + d.inst + ')');
+    this.say('CC: ' + String(d.file).replace(/^.*[\\/]/, '') + ' (' + d.inst + ')');
     const px = await openProxy(d.cfg, d.inst, 8000);
     let up = false; const end = Date.now() + 3000;
     while (!up && Date.now() < end && !this.stopped) {
@@ -332,9 +335,9 @@ AudioJob.prototype.lists = async function () {
     out.sinks = await get('listOfMainSinks');
     out.conns = await get('listOfMainConnections');
     const nm = (x) => String(x && (x.name || x.sourceName || x.sinkName) || '');
-    const fmt = (l, k) => (l ? l.map((x) => x[k] + (nm(x) ? ':' + nm(x) : '')).join(' ').slice(0, 70) : 'yok');
-    this.say('kaynaklar ' + fmt(out.sources, 'sourceID') + ' | sinkler ' + fmt(out.sinks, 'sinkID') + ' | baglanti ' +
-        (out.conns ? out.conns.map((c) => c.mainConnectionID + ':' + c.sourceID + '>' + c.sinkID).join(' ').slice(0, 60) : 'yok'));
+    const fmt = (l, k, n) => (l ? l.map((x) => x[k] + (nm(x) ? ':' + nm(x) : '')).join(' ').slice(0, n) : 'yok');
+    this.say('kaynaklar ' + fmt(out.sources, 'sourceID', 50) + ' | sinkler ' + fmt(out.sinks, 'sinkID', 50) +
+        (out.conns && out.conns.length ? ' | baglanti ' + out.conns.length : ''));
     return out;
 };
 AudioJob.prototype.connect = async function (src, sink) {
@@ -484,49 +487,68 @@ AudioJob.prototype.verdict = async function (ms) {
     if (this.flow) return this.flow.verdict;
     return this.stopped ? 'durduruldu' : 'sure doldu';
 };
-/* the player on this device: resolves once ytalsa writes samples the device takes at the pace of time ('flows') */
-AudioJob.prototype.tryDevice = async function (dev, ms) {
+/* the player on this device under this route key ('direct:<dev>' / 'focus:<inst>|<dev>'): resolves once ytalsa
+ * writes samples the device takes at the pace of time ('flows') */
+AudioJob.prototype.tryDevice = async function (dev, ms, key) {
     this.spawnPlayer(dev);
     if (!this.proc) return false;
     const v = await this.verdict(ms);
-    if (v === 'flows') { this.phase = 'playing'; return true; }
+    if (v === 'flows') { this.phase = 'playing'; this.playingKey = key || null; return true; }
     this.say(short(dev) + ': ' + v);
     this.killPlayer();
     return false;
 };
 
-/* ---- the state kept between plays -------------------------------------------------------------------- */
-AudioJob.prototype.save = function (s) {
-    s.at = Date.now();
-    try { fs.writeFileSync(this.stateFile + '.tmp', JSON.stringify(s), { mode: 0o600 }); fs.renameSync(this.stateFile + '.tmp', this.stateFile); } catch (e) { /* not kept */ }
+/* ---- the state kept between plays: the way that worked (best) and the ones the driver said are silent ---- */
+const STATE_V = 2;
+const keyOf = (r) => (r.mode === 'direct' ? 'direct:' + r.device : 'focus:' + r.dynInst + '|' + r.device);
+AudioJob.prototype.silent = function (key) {
+    return !!(key && this.state.silent[key] && Date.now() - this.state.silent[key] < 30 * 24 * 3600 * 1000);
+};
+AudioJob.prototype.saveState = function () {
+    try {
+        fs.writeFileSync(this.stateFile + '.tmp', JSON.stringify(this.state), { mode: 0o600 });
+        fs.renameSync(this.stateFile + '.tmp', this.stateFile);
+    } catch (e) { /* not kept */ }
+};
+AudioJob.prototype.setBest = function (route) {
+    route.at = Date.now();
+    this.state.best = route;
+    this.saveState();
 };
 
 /* the kept way first: one connect (or focus) and the player on the kept device */
 AudioJob.prototype.tryCached = async function (st) {
-    this.say('kayitli yol: ' + st.mode + ' ' + (st.device ? short(st.device) : '-'));
+    if (!st || !st.device || !st.mode || this.silent(keyOf(st))) return false;
+    this.say('kayitli yol: ' + st.mode + ' ' + short(st.device));
     try {
         if (st.mode === 'direct') {
-            if (!st.device || !st.src || !st.sink) return false;
+            if (!st.src || !st.sink) return false;
             await this.openCC();
             const id = await this.connect(st.src, st.sink);
             if (id === null) return false;
             await sleep(600);
         } else if (st.mode === 'focus') {
-            if (!st.device || !st.dynInst) return false;
+            if (!st.dynInst) return false;
             const d = await this.takeFocus(st.dynInst, st.clientId ? { id: st.clientId, name: st.clientName || 'SY IPTV', hb: st.hb || 0 } : null);
             if (!d) return false;
             const conn = await this.focusConnected(3500);
             if (conn !== 'CS_CONNECTED') { this.say(st.dynInst + ': baglanti yok (' + conn + ')'); await this.releaseFocus(); return false; }
             await sleep(500);
         } else return false;
-    } catch (e) { this.say('kayitli yol hata: ' + errText(e).slice(0, 120)); return false; }
-    const ok = await this.tryDevice(st.device, 4500);
+    } catch (e) { this.say('kayitli yol hata: ' + errText(e).slice(0, 100)); return false; }
+    const ok = await this.tryDevice(st.device, 4500, keyOf(st));
     if (ok) return true;
     if (st.mode === 'direct') await this.disconnect(); else await this.releaseFocus();
     return false;
 };
 
 AudioJob.prototype.discover = async function () {
+    if (this.searching) return false;
+    this.searching = true;
+    try { return await this.discoverNow(); } catch (e) { this.say('arama hata: ' + errText(e).slice(0, 110)); return false; } finally { this.searching = false; }
+};
+AudioJob.prototype.discoverNow = async function () {
     this.phase = 'probe';
     const pr = await this.probe();
     if (this.stopped) return false;
@@ -538,12 +560,12 @@ AudioJob.prototype.discover = async function () {
     /* 1. direct: our source connected by the audio manager */
     this.phase = 'direct';
     let ccOk = false;
-    try { await this.openCC(); ccOk = true; } catch (e) { this.say('CommandControl yok: ' + errText(e).slice(0, 120)); }
+    try { await this.openCC(); ccOk = true; } catch (e) { this.say('CommandControl yok: ' + errText(e).slice(0, 110)); }
     if (ccOk && !this.stopped) {
         const l = await this.lists();
         const pairs = pickRoutes(l);
         for (const p of pairs) {
-            if (this.stopped) break;
+            if (this.stopped) return false;
             const id = await this.connect(p.src, p.sink);
             if (id === null) continue;
             await sleep(700);
@@ -553,10 +575,12 @@ AudioJob.prototype.discover = async function () {
                 const mo = await this.scan(others.slice(0, 12), 2000);
                 fl = this.flowing(mo, null);
             }
-            for (const dev of fl.slice(0, 2)) {
-                if (this.stopped) break;
-                if (await this.tryDevice(dev, 5000)) {
-                    this.save({ mode: 'direct', device: dev, src: p.src, sink: p.sink });
+            for (const dev of fl.slice(0, 3)) {
+                if (this.stopped) return false;
+                const key = 'direct:' + dev;
+                if (this.silent(key)) { this.say(short(dev) + ' sessiz isaretli, atlandi'); continue; }
+                if (await this.tryDevice(dev, 5000, key)) {
+                    this.setBest({ mode: 'direct', device: dev, src: p.src, sink: p.sink });
                     return true;
                 }
             }
@@ -569,7 +593,7 @@ AudioJob.prototype.discover = async function () {
     /* 2. focus: a DynamicMediaPlayer instance's audio focus, our player on the device it opens */
     this.phase = 'focus';
     let desc;
-    try { desc = describeDyn(); } catch (e) { this.say(errText(e)); return false; }
+    try { desc = describeDyn(); } catch (e) { this.say(errText(e).slice(0, 110)); return false; }
     const order = desc.insts.slice().sort((a, b) => dynRank(b) - dynRank(a)).slice(0, 3);
     if (!order.length) { this.say('DynamicMediaPlayer instance yok'); return false; }
     for (const inst of order) {
@@ -590,11 +614,13 @@ AudioJob.prototype.discover = async function () {
             const mo = await this.scan(others.slice(0, 12), 2000);
             fl = this.flowing(mo, null);
         }
-        for (const dev of fl.slice(0, 2)) {
-            if (this.stopped) break;
-            if (await this.tryDevice(dev, 5000)) {
+        for (const dev of fl.slice(0, 3)) {
+            if (this.stopped) return false;
+            const key = 'focus:' + inst + '|' + dev;
+            if (this.silent(key)) { this.say(short(dev) + ' sessiz isaretli, atlandi'); continue; }
+            if (await this.tryDevice(dev, 5000, key)) {
                 const f = this.dyn ? this.dyn.focus : {};
-                this.save({ mode: 'focus', device: dev, dynInst: inst, clientId: f.id, clientName: f.name, hb: f.hb });
+                this.setBest({ mode: 'focus', device: dev, dynInst: inst, clientId: f.id, clientName: f.name, hb: f.hb });
                 return true;
             }
         }
@@ -604,17 +630,38 @@ AudioJob.prototype.discover = async function () {
 };
 
 AudioJob.prototype.start = async function () {
+    this.state = { v: STATE_V, best: null, silent: {} };
     try {
-        const st = readJson(this.stateFile);
-        if (st && st.device && st.mode) {
-            if (await this.tryCached(st)) return;
-            if (this.stopped) return;
+        const raw = readJson(this.stateFile);
+        if (raw && raw.v === STATE_V) {
+            this.state.best = raw.best || null;
+            this.state.silent = raw.silent && typeof raw.silent === 'object' ? raw.silent : {};
         }
+        if (this.state.best && await this.tryCached(this.state.best)) return;
         if (this.stopped) return;
         if (await this.discover()) return;
     } catch (e) {
-        this.say('bulunamadi: ' + errText(e).slice(0, 160));
+        this.say('bulunamadi: ' + errText(e).slice(0, 130));
     }
+    if (!this.stopped) this.say('ses aygiti bulunamadi - goruntu devam');
+};
+
+/* the driver hears nothing on what plays now ('Ses yok'): mark that way + device silent and search the others */
+AudioJob.prototype.nosound = async function () {
+    const key = this.playingKey;
+    if (!key) { this.say('ses yok: calan yol yok'); return; }
+    this.say('ses yok: ' + key.replace('plug:smartx:', '') + ' sessiz isaretlendi');
+    this.state.silent[key] = Date.now();
+    if (this.state.best && keyOf(this.state.best) === key) this.state.best = null;
+    if (this.playingSince) { this.saveState(); this.trySilentRetry = true; }
+    const was = !!this.playingSince;
+    this.playingKey = null;
+    this.killPlayer();
+    if (was && this.onLost) this.onLost();
+    try { await this.disconnect(); } catch (e) { /* gone */ }
+    try { await this.releaseFocus(); } catch (e) { /* gone */ }
+    this.say('diger ses yollari deneniyor');
+    if (!this.stopped && await this.discover()) return;
     if (!this.stopped) this.say('ses aygiti bulunamadi - goruntu devam');
 };
 

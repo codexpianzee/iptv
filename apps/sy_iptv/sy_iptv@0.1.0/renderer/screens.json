@@ -595,17 +595,35 @@
           "gpu": "button",
           "x": 2140,
           "y": 450,
-          "w": 676,
+          "w": 424,
           "h": 76,
           "opts": {
             "text": "TAM EKRAN",
             "icon": "VIDEOS",
             "style": "primary",
-            "size": 27,
+            "size": 26,
             "radius": 20,
             "color": ""
           },
           "onTap": "event:fullscreen"
+        },
+        {
+          "name": "nosndBtn",
+          "rtype": "gpu",
+          "gpu": "button",
+          "x": 2578,
+          "y": 450,
+          "w": 262,
+          "h": 76,
+          "opts": {
+            "text": "SES YOK",
+            "icon": "SPEAKERMUTE",
+            "style": "outline",
+            "size": 22,
+            "radius": 20,
+            "color": "#d93025"
+          },
+          "onTap": "event:nosound"
         },
         {
           "name": "modeBtn",
@@ -1290,7 +1308,7 @@
           "w": 830,
           "h": 26,
           "opts": {
-            "text": "SY IPTV 0.1.19 - Xtream Codes (m3u_plus)",
+            "text": "SY IPTV 0.1.20 - Xtream Codes (m3u_plus)",
             "size": 16,
             "font": "label",
             "align": "left",
@@ -1304,9 +1322,9 @@
           "rtype": "gpu",
           "gpu": "text",
           "x": 1974,
-          "y": 582,
+          "y": 578,
           "w": 830,
-          "h": 236,
+          "h": 244,
           "opts": {
             "text": "",
             "size": 12,

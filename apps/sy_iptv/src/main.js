@@ -90,8 +90,10 @@ let picMode = 'fit', picRes = 'high';      // the service's picture (status mode
 let ytStats = null;                        // ytdec's stats line (fps / decoded / shown / dropped / late / cpu / pos)
 let fetchRate = 0;                         // media seconds the fetcher delivers per wall second (1.00 = real time)
 let fullscreen = false;                    // Oynatici's clean mode: only the video, all chrome hidden
+let audioNote = '';                        // "SES YOK" tapped: a line in stateTxt for a few seconds
+let audioNoteUntil = 0;
 const CHROME = ['sideBg', 'logoBadge', 'logoIcon', 'appTitle', 'appSub', 'sideRule', 'oynaticiMenu',
-    'nowCard', 'nowHero', 'stateTxt', 'statsTxt', 'stopBtn', 'favBtn', 'fsBtn', 'modeBtn', 'qualBtn', 'zapCard', 'zapList'];
+    'nowCard', 'nowHero', 'stateTxt', 'statsTxt', 'stopBtn', 'favBtn', 'fsBtn', 'nosndBtn', 'modeBtn', 'qualBtn', 'zapCard', 'zapList'];
 /* ytdec's frame file (fixed in the binary) -> the renderer's video 1, drawn by the `video` element (stream 1) */
 const VIDEO_PATH = '/dev/shm/mgu-video-ridetube';
 let gpuClient = null, videoIno = null;
@@ -155,8 +157,8 @@ function diagText() {
     if (i.hw) L.push('hw: ' + i.hw);
     const a = i.aud;
     L.push('ses: ' + (a ? [a.phase, a.device, a.route, a.flow].filter(Boolean).join(' ') : 'yok'));
-    if (i.audiolog && i.audiolog.length) L.push('ses log:\n' + i.audiolog.slice(-4).join('\n'));
-    if (i.log && i.log.length) L.push('log:\n' + i.log.slice(-4).join('\n'));
+    if (i.audiolog && i.audiolog.length) L.push('ses log:\n' + i.audiolog.slice(-8).join('\n'));
+    if (i.log && i.log.length) L.push('log:\n' + i.log.slice(-2).join('\n'));
     return L.join('\n');
 }
 
@@ -171,6 +173,7 @@ function chipNow() {                       // the header's status pill: { text, 
     return { text: '', color: 'dim' };
 }
 function stateText() {
+    if (audioNote) return audioNote;
     if (!svc.connected) return 'Servis bulunamadi';
     if (!playing) return 'Kanal secilmedi';
     if (playState === 'playing') return 'Oynuyor';
@@ -192,6 +195,7 @@ function syncVideo() {
 function render() {
     if (!screens || !screens.st) return;
     syncVideo();
+    if (audioNote && audioNoteUntil < Date.now()) audioNote = '';
     const pg = screens.st.name, chip = chipNow();
     if (pg !== 'oynatici') fullscreen = false;      // the clean mode belongs to the player page only
     screens.set('statusChip', { text: chip.text, color: chip.color, hidden: !chip.text });
@@ -309,6 +313,13 @@ function onEvent(e) {
     if (e === 'quality') {                                        // Kalite: Yuksek -> Orta -> Dusuk (player button, Ayarlar row)
         picRes = RES_ORDER[(RES_ORDER.indexOf(picRes) + 1) % RES_ORDER.length];
         svcSend({ cmd: 'picture', mode: picMode, res: picRes });
+        render();
+        return;
+    }
+    if (e === 'nosound') {                                        // SES YOK: this way is silent, the service tries the others
+        const ok = svcSend({ cmd: 'nosound' });
+        audioNote = ok ? 'Ses yok: diger ses yolu deneniyor...' : 'Servis yok';
+        audioNoteUntil = Date.now() + 20000;
         render();
         return;
     }

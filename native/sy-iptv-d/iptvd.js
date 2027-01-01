@@ -388,7 +388,7 @@ function startAudio(kind) {
         stateFile: path.join(STATE, 'audio.json'),
         log: (m) => {
             audioLog.push(String(m).slice(0, 120));
-            if (audioLog.length > 8) audioLog.shift();
+            if (audioLog.length > 20) audioLog.shift();
             log(m);
         },
         onTime: onAudioTime,
@@ -510,9 +510,9 @@ function cmdDiag(a, reply) {
             ' va=' + fs.existsSync('/usr/lib/libva.so.1') + ' ' + cpu.replace(/^[^:]*:\s*/, '').slice(0, 40);
     } catch (e) { info.hw = 'ERR ' + e.message; }
     try { info.aud = audioJob && audioJob.info ? audioJob.info() : null; } catch (e) { info.aud = null; }
-    info.audiolog = audioLog.slice(-4);
+    info.audiolog = audioLog.slice(-8);
     try {
-        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-4)
+        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-2)
             .map((l) => l.replace(/^\S+\s+/, '').slice(0, 120));       // the last log lines (play, ytdec, fetch, ytalsa)
     } catch (e) { info.log = ['yok']; }
     let done = false;
@@ -550,6 +550,7 @@ const server = net.createServer((s) => {
         else if (m.cmd === 'zap') cmdZap(m, reply);
         else if (m.cmd === 'diag') cmdDiag(m, reply);
         else if (m.cmd === 'picture') setPicture(m, reply);
+        else if (m.cmd === 'nosound') { if (audioJob) { audioJob.nosound(); reply({ ev: 'ok' }); } else reply({ ev: 'error', err: 'ses calmiyor' }); }
         else if (m.cmd === 'stop') { killLive(); reply({ ev: 'ok' }); }
         else reply({ ev: 'error', err: 'cmd?' });
     });
