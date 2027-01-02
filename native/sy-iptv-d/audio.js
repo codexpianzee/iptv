@@ -235,6 +235,8 @@ function AudioJob(opts) {
     this.playingSince = 0;
     this.playingKey = null;      // 'direct:<dev>' / 'focus:<inst>|<dev>' of what plays now
     this.searching = false;
+    this.routeName = null;       // the route tried last: '1046>1024' / 'focus DynamicMediaPlayerMedia'
+    this.lastNote = '';          // the last audio line (the diag summary shows it)
     this.state = { v: 2, best: null, silent: {} };
     this.said = {};
 }
@@ -244,10 +246,14 @@ AudioJob.prototype.say = function (m, key, every) {
     const now = Date.now();
     if (this.said[k] && now - this.said[k] < (every || 0)) return;
     this.said[k] = now;
+    this.lastNote = String(m);
     this.log(s.slice(0, 300));
 };
 AudioJob.prototype.info = function () {
-    return { phase: this.phase, device: this.device ? short(this.device) : null, route: this.connId !== null ? this.src + '>' + this.sink : (this.dyn ? 'focus ' + this.dyn.inst : null), flow: this.flow ? this.flow.verdict : null };
+    return {
+        phase: this.phase, device: this.device ? short(this.device).slice(0, 34) : null, route: this.routeName,
+        flow: this.flow ? this.flow.verdict : null, note: this.lastNote ? this.lastNote.slice(0, 54) : null
+    };
 };
 
 /* one-shot: ytalsa.py probe / scan, its one JSON answer */
@@ -275,10 +281,11 @@ AudioJob.prototype.probe = async function () {
     const all = (r.devices || []).filter((d) => d && typeof d.name === 'string');
     const free = all.filter((d) => !d.held);
     const held = all.filter((d) => d.held);
-    this.say('probe: ' + (free.slice(0, 5).map((d) => short(d.name)).join(', ') || 'uygun cihaz yok') +
+    const dn = (n) => short(n).slice(0, 26);
+    this.say('probe: ' + (free.slice(0, 5).map((d) => dn(d.name)).join(', ') || 'uygun cihaz yok') +
         (free.length > 5 ? ' +' + (free.length - 5) : '') +
-        (held.length ? ' | dolu: ' + held.slice(0, 3).map((d) => short(d.name)).join(', ') : '') +
-        ((r.others || []).length ? ' | diger ' + r.others.length : ''));
+        (held.length ? ' | dolu: ' + held.slice(0, 3).map((d) => dn(d.name)).join(', ') : '') +
+        ((r.others || []).length ? ' | diger ' + (r.others || []).length : ''));
     return { devs: free.map((d) => d.name), others: (r.others || []).filter((n) => typeof n === 'string') };
 };
 /* which of these devices take samples as time passes: { name: { open, verdict, ratio, late, error } } */
@@ -295,7 +302,7 @@ AudioJob.prototype.scan = async function (devs, ms) {
         else (g[d.verdict] || g.stalls).push(short(n));
     });
     const part = [];
-    if (g.flows.length) part.push('akan ' + g.flows.join(','));
+    if (g.flows.length) part.push('akan ' + g.flows.slice(0, 3).map((n) => n.slice(0, 24)).join(','));
     if (g.stalls.length) part.push('durgun ' + g.stalls.length);
     if (g.fast.length) part.push('yutan ' + g.fast.length);
     if (g.no.length) part.push('acilmayan ' + g.no.length);
@@ -350,6 +357,7 @@ AudioJob.prototype.connect = async function (src, sink) {
     if (!ok) return null;
     this.connId = (r.mainConnectionID === undefined || r.mainConnectionID === null) ? -1 : r.mainConnectionID;
     this.src = src; this.sink = sink;
+    this.routeName = src + '>' + sink;
     return this.connId;
 };
 AudioJob.prototype.disconnect = async function () {
@@ -414,6 +422,7 @@ AudioJob.prototype.takeFocus = async function (inst, hint) {
             }, 1000);
             if (dyn.beat.unref) dyn.beat.unref();
             this.dyn = dyn;
+            this.routeName = 'focus ' + inst;
             return dyn;
         }
         const why = r ? String(r.dynMediaPlayerError) : 'cevap yok';
@@ -649,7 +658,14 @@ AudioJob.prototype.start = async function () {
 /* the driver hears nothing on what plays now ('Ses yok'): mark that way + device silent and search the others */
 AudioJob.prototype.nosound = async function () {
     const key = this.playingKey;
-    if (!key) { this.say('ses yok: calan yol yok'); return; }
+    if (!key) {
+        // nothing plays: the button is a retry (a way that is not marked silent is searched again)
+        this.say(this.searching ? 'ses yok: arama suruyor' : 'ses yok: calan yol yok - yeniden araniyor', 'nokey', 0);
+        if (this.searching || this.stopped) return;
+        if (await this.discover()) return;
+        if (!this.stopped) this.say('ses aygiti bulunamadi - goruntu devam');
+        return;
+    }
     this.say('ses yok: ' + key.replace('plug:smartx:', '') + ' sessiz isaretlendi');
     this.state.silent[key] = Date.now();
     if (this.state.best && keyOf(this.state.best) === key) this.state.best = null;

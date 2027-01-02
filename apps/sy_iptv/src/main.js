@@ -156,9 +156,8 @@ function diagText() {
     L.push('gai=' + (p.gai || '-') + ' udpDNS=' + (p.udp_dns_nobind || '-') + ' bind=' + (p.udp_dns_bind || '-') + ' tcp1111=' + (p.tcp_1111 || '-'));
     if (i.hw) L.push('hw: ' + i.hw);
     const a = i.aud;
-    L.push('ses: ' + (a ? [a.phase, a.device, a.route, a.flow].filter(Boolean).join(' ') : 'yok'));
-    if (i.audiolog && i.audiolog.length) L.push('ses log:\n' + i.audiolog.slice(-8).join('\n'));
-    if (i.log && i.log.length) L.push('log:\n' + i.log.slice(-2).join('\n'));
+    L.push('ses: ' + (a ? [a.phase, a.device, a.route, a.flow, a.note].filter(Boolean).join(' ') : 'yok'));
+    if (i.audiolog && i.audiolog.length) L.push('ses log:\n' + i.audiolog.slice(-11).join('\n'));
     return L.join('\n');
 }
 

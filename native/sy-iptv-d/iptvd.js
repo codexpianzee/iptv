@@ -387,15 +387,22 @@ function startAudio(kind) {
         file: path.join(CACHE, 'audio.es'),
         stateFile: path.join(STATE, 'audio.json'),
         log: (m) => {
-            audioLog.push(String(m).slice(0, 120));
-            if (audioLog.length > 20) audioLog.shift();
             log(m);
+            const now = Date.now();
+            if (m === audioLastMsg && now - audioLastAt < 2500) return;     // a repeated line must not push the story out of the diag
+            audioLastMsg = m; audioLastAt = now;
+            const line = String(m).slice(0, 120);
+            const at = audioLog.indexOf(line);
+            if (at >= 0) audioLog.splice(at, 1);
+            audioLog.push(line);
+            if (audioLog.length > 16) audioLog.shift();
         },
         onTime: onAudioTime,
         onLost: onAudioLost
     });
 }
-const audioLog = [];          // the last audio lines (Ayarlar > diag: "ses log")
+const audioLog = [];          // the last distinct audio lines (Ayarlar > diag: "ses log")
+let audioLastMsg = '', audioLastAt = 0;
 function statusObj() {
     return { ev: 'status', state: live.state, chan: live.chan, frames: live.frames,
         w: live.w, h: live.h, audio: live.audio, mode: picture.mode, res: picture.res, st: live.st || null, fr: live.rate || 0,
@@ -510,11 +517,7 @@ function cmdDiag(a, reply) {
             ' va=' + fs.existsSync('/usr/lib/libva.so.1') + ' ' + cpu.replace(/^[^:]*:\s*/, '').slice(0, 40);
     } catch (e) { info.hw = 'ERR ' + e.message; }
     try { info.aud = audioJob && audioJob.info ? audioJob.info() : null; } catch (e) { info.aud = null; }
-    info.audiolog = audioLog.slice(-8);
-    try {
-        info.log = fs.readFileSync(path.join(LOG, 'iptvd.log'), 'utf8').split('\n').filter(Boolean).slice(-2)
-            .map((l) => l.replace(/^\S+\s+/, '').slice(0, 120));       // the last log lines (play, ytdec, fetch, ytalsa)
-    } catch (e) { info.log = ['yok']; }
+    info.audiolog = audioLog.slice(-11);
     let done = false;
     const finish = (probe) => { if (done) return; done = true; reply({ ev: 'diag', info: info, probe: probe }); };
     let p;

@@ -5,7 +5,7 @@
     "type": "OnlineApp",
     "name": "sy_iptv",
     "vendor": "custom",
-    "version": "0.1.20",
+    "version": "0.1.21",
     "defaultLanguage": "en_GB",
     "uiDescriptions": [
       {
